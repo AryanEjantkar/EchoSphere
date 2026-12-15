@@ -1,3 +1,5 @@
+import { extras } from "./effects";
+import { hue } from "./atlas";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useRef, Suspense } from "react";
 import * as T from "three";
@@ -14,6 +16,7 @@ function World({
   go,
   quality,
   burst,
+  mission,
   fallback,
 }: SceneProps) {
   const { scene, camera, gl } = useThree();
@@ -22,8 +25,8 @@ function World({
     "/clouds.jpg",
   ]);
   const update = useRef<(dt: number) => void>(() => {});
-  const current = useRef({ view, go, burst });
-  current.current = { view, go, burst };
+  const current = useRef({ view, go, burst, mission });
+  current.current = { view, go, burst, mission };
   const selected = galaxies.find((g) => g.ids.includes(view.index));
   const cap = limits[quality];
   const rebuild =
@@ -134,6 +137,7 @@ function World({
           a = k * 2.4 + 0.6;
         system.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.6);
         disk.add(system);
+        system.userData.tracks = ids;
         const i = ids[0],
           star = body(
             system,
@@ -177,25 +181,35 @@ function World({
             ["#718dff", "#fb8355", "#44d9c2", "#cc77ff"][id % 4],
             { level: "planet", index: id },
             tracks[id].title,
-            size * 3.4,
+            size * 4.25,
           );
           planet.position.x = d;
-          if (id % 3 === 0) {
+          if (tracks[id].albums.size) {
             const ring = new T.Mesh(
-              new T.RingGeometry(1.18, 1.65, 80),
+              new T.RingGeometry(1.12, 1.28, 48),
               new T.MeshBasicMaterial({
-                color: "#ffeace",
+                color: hue([...tracks[id].albums.values()][0]),
                 side: T.DoubleSide,
                 transparent: true,
-                opacity: 0.47,
+                opacity: 0.67,
               }),
             );
-            ring.rotation.x = 1.25;
+            ring.name = "systemAlbum";
+            ring.rotation.x = 1.12;
             planet.add(ring);
           }
         });
       });
     });
+    const extra = extras(
+      root,
+      nodes,
+      tracks,
+      camera,
+      canvas,
+      halo,
+      () => current.current.mission,
+    );
     const tags = nodes.map((n) => {
       const el = document.createElement("button");
       el.textContent = n.name;
@@ -228,6 +242,7 @@ function World({
     }
     function hit(e: PointerEvent) {
       if (Math.hypot(x - e.clientX, y - e.clientY) > 6) return;
+      if (extra.pick(e)) return;
       const rect = canvas.getBoundingClientRect();
       mouse.set(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -348,8 +363,11 @@ function World({
           }
           if (n.view.level === "system")
             n.object.visible = v.level !== "planet";
-          if (n.view.level === "planet")
+          if (n.view.level === "planet") {
             n.object.parent!.children[0].visible = v.level !== "planet";
+            const band = n.object.getObjectByName("systemAlbum");
+            if (band) band.visible = v.level === "system";
+          }
           if (n.view.level === "planet")
             n.object.parent!.visible =
               ["system", "planet"].includes(v.level) &&
@@ -362,12 +380,33 @@ function World({
       const distance =
         (active?.distance || (wide ? 100 : 59)) *
         Math.max(1, (v.level === "overview" ? 1.42 : 1) / aspect);
-      if (moving) {
+      const piloting = extra.flight(Math.min(0.07, dt));
+      if (piloting) {
+        controls.enabled = false;
+        moving = false;
+        camera
+          .getWorldDirection(controls.target)
+          .multiplyScalar(4)
+          .add(camera.position);
+      } else if (!moving && !controls.enabled) {
+        previous = undefined;
+      } else if (moving) {
         const f = reduced ? 1 : Math.min(1, (t - flight) / 1.65),
           ease = f * f * (3 - 2 * f);
         target.copy(to);
         target.z += distance;
         camera.position.lerpVectors(from, target, ease);
+        if (current.current.mission.portal && !reduced) {
+          camera.position.y += Math.sin(f * Math.PI) * 3;
+          flash.visible = true;
+          flash.material.color.set("#60bbff");
+          flash.material.opacity = Math.sin(f * Math.PI) ** 6;
+          flash.position.copy(camera.position).lerp(to, 0.32);
+          flash.scale.setScalar(distance * 1.7);
+        } else {
+          flash.position.set(0, 0, 0);
+          flash.material.color.set("#eccaff");
+        }
         controls.target.lerpVectors(startTarget, to, ease);
         if (f === 1) {
           moving = false;
@@ -380,8 +419,9 @@ function World({
         controls.target.copy(to);
         camera.position.add(offset);
       }
-      controls.update();
+      if ((!piloting && controls.enabled) || moving) controls.update();
       camera.updateMatrixWorld();
+      extra.draw(v, active, Math.min(0.1, dt), reduced, flight);
       visible.forEach((n) => {
         const tag = tags[nodes.indexOf(n)];
         n.object.getWorldPosition(projected).project(camera);
@@ -397,6 +437,7 @@ function World({
       });
     };
     return () => {
+      extra.dispose();
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("pointerdown", down);

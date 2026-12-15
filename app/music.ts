@@ -33,6 +33,11 @@ export type Song = {
   source: string;
   recordingId?: string;
   artistId?: string;
+  playlist?: string;
+  saved?: boolean;
+  collaborators?: string[];
+  versionOf?: string;
+  versionType?: string;
 };
 export const norm = (s: string) =>
   s
@@ -117,6 +122,20 @@ export function song(r: any, source: string): Song[] {
           ),
           isrc: /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(code) ? code : "",
           source,
+          playlist:
+            str(m.playlist) ||
+            (source === "Manual playlist creation" ? "Manual playlist" : ""),
+          saved: /^(true|1|yes)$/i.test(
+            String(m.saved ?? m.liked ?? m.loved ?? ""),
+          ),
+          collaborators: (Array.isArray(m.collaborators)
+            ? m.collaborators
+            : str(m.collaborators).split("|")
+          )
+            .map(str)
+            .filter(Boolean),
+          versionOf: str(m.version_of).toLowerCase(),
+          versionType: str(m.version_type).toLowerCase(),
           recordingId,
           artistId,
         },
@@ -184,6 +203,7 @@ export function parse(input: string, name: string, source: string) {
             .replace(/\.\w+$/, "")
         ).split(" - ");
         rows.push({
+          playlist: name.replace(/\.m3u8?$/i, ""),
           artist: rest.length ? artist : "Unknown artist",
           title: rest.length ? rest.join(" - ") : artist,
         });
@@ -240,6 +260,11 @@ export function merge(rows: Song[], incoming: Song[]) {
       r.isrc,
       r.recordingId,
       r.artistId,
+      r.playlist,
+      r.saved,
+      r.collaborators,
+      r.versionOf,
+      r.versionType,
     ]);
     const prior = observations.get(key);
     if (!prior || (!prior.genre && r.genre)) observations.set(key, r);
@@ -276,6 +301,12 @@ export function group(rows: Song[]) {
   const groups = new Map<
     string,
     Song & {
+      versionConflict?: boolean;
+      ordinal: number;
+      uid: string;
+      memberships: Set<string>;
+      credits: Set<string>;
+      sourceTimes: Map<string, Set<number>>;
       sources: Set<string>;
       times: Set<number>;
       albums: Map<string, string>;
@@ -288,6 +319,11 @@ export function group(rows: Song[]) {
       groups.set(id, {
         ...r,
         artist: artist(r),
+        ordinal: groups.size,
+        uid: id,
+        memberships: new Set(),
+        credits: new Set(),
+        sourceTimes: new Map(),
         sources: new Set(),
         times: new Set(),
         albums: new Map(),
@@ -296,6 +332,28 @@ export function group(rows: Song[]) {
     if (!g.genre && r.genre) g.genre = r.genre;
     if (!g.isrc && r.isrc) g.isrc = r.isrc;
     g.sources.add(r.source);
+    if (!g.recordingId) g.recordingId = r.recordingId;
+    if (r.saved) g.saved = true;
+    if (r.playlist) g.memberships.add(r.playlist);
+    for (const credit of r.collaborators || []) g.credits.add(credit);
+    if (
+      r.versionOf &&
+      r.versionType &&
+      g.versionOf &&
+      (g.versionOf !== r.versionOf || g.versionType !== r.versionType)
+    ) {
+      g.versionConflict = true;
+      delete g.versionOf;
+      delete g.versionType;
+    }
+    if (r.versionOf && r.versionType && !g.versionOf && !g.versionConflict) {
+      g.versionOf = r.versionOf;
+      g.versionType = r.versionType;
+    }
+    if (r.time) {
+      if (!g.sourceTimes.has(r.source)) g.sourceTimes.set(r.source, new Set());
+      g.sourceTimes.get(r.source)!.add(Math.floor(r.time / 1000));
+    }
     if (r.time) g.times.add(Math.floor(r.time / 1000));
     if (r.album) g.albums.set(norm(r.album), r.album);
   }

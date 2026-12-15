@@ -1,0 +1,170 @@
+.exp {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  font-size: 14px;
+}
+.exp :is(.dock, .related, .bay, .hud, .sample) {
+  position: absolute;
+  right: 4%;
+}
+.exp :is(.dock, .related, .hud) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 92vw;
+}
+.exp .dock {
+  top: 152px;
+}
+.exp .sample {
+  left: 4%;
+  top: 157px;
+  letter-spacing: 0.2em;
+  color: #cabafa;
+  width: fit-content;
+}
+.exp .related {
+  top: 201px;
+}
+.exp .hud {
+  bottom: 16%;
+  font-variant-numeric: tabular-nums;
+}
+.exp :is(button, .bay, .hud) {
+  pointer-events: auto;
+}
+.exp button,
+.exp .related span,
+.exp .hud span {
+  background: #090e22dc;
+  border: 1px solid #adbcff50;
+  border-radius: 24px;
+  padding: 9px 13px;
+  font-size: 13px;
+  gap: 6px;
+}
+.exp button:hover {
+  background: #343267;
+}
+.exp .bay {
+  top: 202px;
+  max-height: calc(100svh - 226px);
+  overflow: auto;
+  width: min(326px, 92vw);
+  padding: 18px 20px;
+  background: linear-gradient(145deg, #141633f7, #070a19f7);
+  box-shadow: 0 14px 60px #02031688;
+  border: 1px solid #b5c6ff45;
+  border-radius: 22px;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.exp .bay > div:first-child,
+.exp .bay button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.exp .bay h3 {
+  font-size: 26px;
+  margin: 3px 0 10px;
+  letter-spacing: -0.03em;
+}
+.exp .bay h4 {
+  margin: 18px 0 6px;
+  color: #8dcfff;
+}
+.exp .bay button {
+  background: #ffffff09;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 9px;
+  margin: 4px 0;
+  font-size: 14px;
+  padding: 9px;
+}
+.exp .bay button:hover {
+  background: #494987;
+}
+.exp .bay > div:first-child button {
+  width: auto;
+  border-radius: 50%;
+  margin: 0;
+}
+.exp .bay p {
+  font-size: 14px;
+  margin: 6px 0 10px;
+  white-space: pre-line;
+}
+.exp .bay small,
+.exp a {
+  color: #c7b9ff;
+}
+.exp input,
+.exp select {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  accent-color: #ac86ff;
+}
+.exp input[type="range"] {
+  height: 24px !important;
+  padding: 0 !important;
+}
+.exp .hud button {
+  touch-action: none;
+}
+@media (max-width: 750px) {
+  .exp .dock {
+    top: 161px;
+    left: 4%;
+    justify-content: center;
+  }
+  .exp .dock button,
+  .exp .hud button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .exp .sample {
+    top: 204px;
+    font-size: 9px;
+  }
+  .exp .related {
+    top: 220px;
+  }
+  .exp .bay {
+    top: 207px;
+    max-height: calc(100svh - 222px);
+    width: 92vw;
+  }
+  .exp .hud {
+    bottom: 28%;
+  }
+  .voyage .export {
+    top: auto;
+    bottom: 5px;
+    right: 4%;
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+  .voyage:has(.export) .caption {
+    bottom: 40px;
+  }
+}
+@media (max-width: 365px) {
+  .exp .dock svg {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  .exp .bay {
+    top: 70px;
+    max-height: calc(100svh - 78px);
+  }
+}

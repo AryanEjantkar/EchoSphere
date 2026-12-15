@@ -57,6 +57,7 @@ export const limits = {
   },
 };
 export type SceneProps = {
+  mission: import("./mission").Mission;
   tracks: Track[];
   galaxies: Galaxy[];
   view: View;

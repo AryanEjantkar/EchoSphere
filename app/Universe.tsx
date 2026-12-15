@@ -1,3 +1,6 @@
+import Console from "./Console";
+import { atlas, identity } from "./atlas";
+import { initial, type Settings } from "./mission";
 import {
   Component,
   useMemo,
@@ -63,6 +66,11 @@ export default function Universe({
     [quality, setQ] = useState<Quality>(innerWidth < 750 ? "Low" : "Medium"),
     [burst, explode] = useState(0),
     [open, show] = useState(false);
+  const [settings, configure] = useState<Settings>(initial);
+  const held = useRef(new Set<string>());
+  function change(patch: Partial<Settings>) {
+    configure((old) => ({ ...old, ...patch }));
+  }
   const input = useRef<HTMLInputElement>(null);
   const view = history[history.length - 1];
   const sources = useMemo(
@@ -96,12 +104,36 @@ export default function Universe({
   const track = tracks[view.index],
     g = galaxies.find((g) => g.ids.includes(view.index));
   const ids = g?.artists.get(norm(track?.artist || "")) || [];
+  const data = useMemo(() => atlas(tracks, playlist), [tracks, playlist]);
+  const mission = {
+    ...settings,
+    data,
+    change,
+    hold: held.current,
+    jump: go,
+    open: (panel: string) => {
+      show(false);
+      change({ panel });
+    },
+  };
   function go(v: View) {
+    change({
+      free: false,
+      panel: "",
+      event: undefined,
+      portal: undefined,
+      album: undefined,
+    });
     travel((h) => [...h.slice(-40), v]);
     show(false);
     search("");
   }
   function back() {
+    if (settings.panel || settings.free) {
+      change({ panel: "", free: false });
+      return;
+    }
+    change({ event: undefined, portal: undefined });
     if (open) {
       show(false);
       return;
@@ -109,10 +141,12 @@ export default function Universe({
     travel((h) => (h.length > 1 ? h.slice(0, -1) : [overview]));
   }
   function reset() {
+    configure(initial);
     travel([{ ...overview }]);
     search("");
   }
   function find() {
+    change({ panel: "", free: false });
     show(true);
     requestAnimationFrame(() => input.current?.focus());
   }
@@ -137,7 +171,7 @@ export default function Universe({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [open]);
+  }, [open, settings]);
   if (flat)
     return (
       <>
@@ -150,8 +184,7 @@ export default function Universe({
     star = level === "system",
     planet = level === "planet";
   const related = star ? ids.map((i) => tracks[i]) : track ? [track] : [];
-  const listed = (t: Song) =>
-    t.isrc || JSON.stringify([norm(t.artist), norm(t.title)]);
+  const listed = identity;
   const included = track && playlist.some((t) => listed(t) === listed(track));
   const results = tracks
     .map((t, i) => ({ t, i }))
@@ -164,10 +197,18 @@ export default function Universe({
     <div className="voyage">
       <Guard fail={() => setFlat(true)}>
         <Space
-          {...{ tracks, galaxies, quality, view, go, burst }}
+          {...{ tracks, galaxies, quality, view, go, burst, mission }}
           fallback={() => setFlat(true)}
         />
       </Guard>
+      <Console
+        key={source + month}
+        mission={mission}
+        tracks={tracks}
+        view={view}
+        galaxies={galaxies}
+        demo={demoMode}
+      />
       <nav>
         <button aria-label="Back" title="Back (Esc)" onClick={back}>
           <ArrowLeft />
