@@ -4,9 +4,9 @@ import {group,norm,type Song} from './music'
 import {Icon} from './Icon'
 import {Plus,Minus,Check,Download} from 'lucide-react'
 function hash(s:string){let n=0;for(const c of s)n=(31*n+c.charCodeAt(0))>>>0;return n}
-export default function Universe({rows,demoMode}:{rows:Song[],demoMode:boolean}){
+export default function Universe({rows,demoMode,playlist,add}:{rows:Song[],demoMode:boolean,playlist:Song[],add:(songs:Song[])=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),zoom=useRef(1)
- const [source,filter]=useState(''),[month,date]=useState(''),[focus,pick]=useState(0),[star,mode]=useState(false),[playlist,add]=useState<Song[]>([]),[query,search]=useState('')
+ const [source,filter]=useState(''),[month,date]=useState(''),[focus,pick]=useState(0),[star,mode]=useState(false),[query,search]=useState('')
  const sources=[...new Set(rows.map(r=>r.source))]
  const months=[...new Set(rows.filter(r=>r.time).map(r=>new Date(r.time).toISOString().slice(0,7)))].sort()
  const tracks=useMemo(()=>group(rows.filter(r=>(!source||source===r.source)&&(!month||r.time&&new Date(r.time).toISOString().slice(0,7)<=month)&&norm(r.artist+' '+r.title).includes(norm(query)))),[source,month,rows,query])
@@ -63,7 +63,7 @@ export default function Universe({rows,demoMode}:{rows:Song[],demoMode:boolean})
  }}
  id=requestAnimationFrame(draw);return ()=>cancelAnimationFrame(id)
  },[tracks,focus,star])
- const listed=(t:Song)=>norm(t.title+t.artist)
+ const listed=(t:Song)=>t.isrc||t.recordingId||JSON.stringify([norm(t.artist),norm(t.title)])
  const included=track&&playlist.some(t=>listed(t)===listed(track))
  return <article><div className="filters">
  <input placeholder="Find artist or song" value={query} onChange={e=>{search(e.target.value);choose(0)}}/>

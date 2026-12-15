@@ -4,4 +4,5 @@
 
 2. Phase 2 available work reviewed for progression. Remaining tasks are deferred by user request. They include registered MusicBrainz OAuth end-to-end verification, persistent authenticated accounts, synchronization, and any newly licensed provider integrations. Preserve public ListenBrainz reads and local adapters.
 3. Phase 3 implements the exploration graph, constellation overlays, album rings, version moons, collaboration travel, saved satellites, historical events, station and optional free flight. Follow-up validation includes physical phones, larger libraries, longer memory profiling, resolving duplicate album editions, and extending the fallback beyond its existing basic controls.
-4. Phase 4 is blocked until explicit user approval. No AI, social or paid services are authorized by Phase 3.
+4. Phase 4 implements Discovery Nebula, consent-based Universe Collision, shared systems, local playlist persistence, exploration progress, selective profile export and MusicBrainz caching. Follow up on larger physical-device tests, cross-device storage design and ambiguous recording editions.
+5. Phase 5 awaits explicit user approval.

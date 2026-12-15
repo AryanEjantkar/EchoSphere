@@ -67,7 +67,25 @@ export default function Console({
             : "Metadata unavailable. Try later.",
         );
       const json = await res.json();
-      update(json.summary || "No additional metadata.");
+      const exact =
+        json.id === t.recordingId &&
+        norm(json.title) === norm(t.title) &&
+        json.artists?.some(
+          (a: { name: string }) => norm(a.name) === norm(t.artist),
+        );
+      update(
+        (json.cached ? "Cached" : "Live") +
+          " · " +
+          (exact
+            ? "ID, artist and title match"
+            : "ID lookup only. Text match uncertain.") +
+          "\n" +
+          (json.relationshipCount
+            ? "Documented links returned"
+            : "No verified relationships returned") +
+          "\n" +
+          json.summary,
+      );
     } catch (e) {
       update((e as Error).message);
     }

@@ -1,3 +1,6 @@
+import { useVault } from "./vault";
+import { Telescope } from "lucide-react";
+import "./hub.css";
 import Console from "./Console";
 import { atlas, identity } from "./atlas";
 import { initial, type Settings } from "./mission";
@@ -28,6 +31,7 @@ import { Icon } from "./Icon";
 import Flat from "./FlatUniverse";
 import Sky from "./Sky";
 import "./universe.css";
+const Hub = dynamic(() => import("./Hub"), { ssr: false });
 const Space = dynamic(() => import("./Space"), { ssr: false });
 const overview: View = { level: "overview", index: 0 };
 class Guard extends Component<{ children: ReactNode; fail: () => void }> {
@@ -60,12 +64,15 @@ export default function Universe({
   });
   const [source, filter] = useState(""),
     [month, date] = useState(""),
-    [playlist, add] = useState<Song[]>([]),
+    [hub, setHub] = useState(""),
     [query, search] = useState("");
   const [history, travel] = useState<View[]>([overview]),
     [quality, setQ] = useState<Quality>(innerWidth < 750 ? "Low" : "Medium"),
     [burst, explode] = useState(0),
     [open, show] = useState(false);
+  const store = useVault(demoMode);
+  const playlist = store.current.items,
+    add = store.replace;
   const [settings, configure] = useState<Settings>(initial);
   const held = useRef(new Set<string>());
   function change(patch: Partial<Settings>) {
@@ -88,18 +95,17 @@ export default function Universe({
       ].sort(),
     [rows],
   );
-  const tracks = useMemo(
+  const filtered = useMemo(
     () =>
-      group(
-        rows.filter(
-          (r) =>
-            (!source || source === r.source) &&
-            (!month ||
-              (r.time && new Date(r.time).toISOString().slice(0, 7) <= month)),
-        ),
+      rows.filter(
+        (r) =>
+          (!source || source === r.source) &&
+          (!month ||
+            (r.time && new Date(r.time).toISOString().slice(0, 7) <= month)),
       ),
     [source, month, rows],
   );
+  const tracks = useMemo(() => group(filtered), [filtered]);
   const galaxies = useMemo(() => cluster(tracks), [tracks]);
   const track = tracks[view.index],
     g = galaxies.find((g) => g.ids.includes(view.index));
@@ -116,6 +122,34 @@ export default function Universe({
       change({ panel });
     },
   };
+  useEffect(() => {
+    if (settings.panel === "Station") store.earn(7);
+  }, [settings.panel]);
+  useEffect(() => {
+    if (settings.portal) store.earn(3);
+  }, [settings.portal]);
+  useEffect(() => {
+    if (settings.free) store.earn(8);
+  }, [settings.free]);
+  const visited = useRef(view);
+  useEffect(() => {
+    if (visited.current === view) return;
+    const last = visited.current;
+    visited.current = view;
+    if (view.level === "home") store.earn(0);
+    if (
+      view.level === "system" &&
+      tracks[view.index] &&
+      (last.level !== "system" || last.index !== view.index)
+    )
+      store.earn(1, norm(tracks[view.index].artist));
+    if (view.level === "galaxy" && g && g.name !== "Untagged")
+      store.earn(
+        2,
+        norm(g.name),
+        galaxies.filter((a) => a.name !== "Untagged").map((a) => norm(a.name)),
+      );
+  }, [view]);
   function go(v: View) {
     change({
       free: false,
@@ -152,6 +186,10 @@ export default function Universe({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (hub) {
+        if (e.key === "Escape") setHub("");
+        return;
+      }
       if (e.key === "Escape") {
         back();
         return;
@@ -171,13 +209,41 @@ export default function Universe({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [open, settings]);
+  }, [open, settings, hub]);
+  if (hub)
+    return (
+      <Hub
+        filtered={filtered}
+        store={store}
+        initial={hub}
+        rows={rows}
+        tracks={tracks}
+        isDemo={demoMode}
+        quality={quality}
+        close={() => setHub("")}
+        navigate={(index) => {
+          setHub("");
+          go({ level: "planet", index });
+        }}
+        visualize={() => {
+          setHub("");
+          go({ ...overview });
+          change({ list: "My playlist" });
+        }}
+      />
+    );
   if (flat)
     return (
       <>
         <Sky />
         <div className="flatnote">Canvas 2D · WebGL unavailable</div>
-        <Flat rows={rows} demoMode={demoMode} />
+        <button className="pill" onClick={() => setHub("Playlists")}>
+          Playlists and sharing
+        </button>
+        <button className="pill" onClick={() => setFlat(false)}>
+          Retry 3D
+        </button>
+        <Flat rows={rows} demoMode={demoMode} playlist={playlist} add={add} />
       </>
     );
   const { level } = view,
@@ -209,6 +275,23 @@ export default function Universe({
         galaxies={galaxies}
         demo={demoMode}
       />
+      <button
+        aria-label="Social exploration"
+        className="socialLaunch"
+        onClick={() => {
+          show(false);
+          change({ panel: "", free: false });
+          setHub("Discovery");
+        }}
+      >
+        <Telescope />
+        Discover & compare
+      </button>
+      {store.error && (
+        <p role="status" className="storeWarning">
+          {store.error}
+        </p>
+      )}
       <nav>
         <button aria-label="Back" title="Back (Esc)" onClick={back}>
           <ArrowLeft />
