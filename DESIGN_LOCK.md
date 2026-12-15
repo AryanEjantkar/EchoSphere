@@ -1,6 +1,6 @@
 # EchoSphere landing page design lock
 
-The centered layout is locked. The desktop and mobile review images are awaiting explicit user approval for regression use. No Phase 2 work may begin until approval. The original application checkpoint is 7e5d789. Do not use the older top-left landing treatment.
+The centered layout is locked. The user approved both images on 2026-12-15. The immutable PNGs in design/baselines were copied byte-for-byte from design/review. SHA-256 desktop aefc5da5f8972daad4fa4a1feaf386db87ccb784b7231971b50fd43dfa5f801d and mobile d58c71456d799c8e1da02d3725729485b4b2f454dd4ae777af071c68ca767b19. The original application checkpoint is 7e5d789. Do not use the older top-left landing treatment.
 
 ## Reference
 
@@ -31,3 +31,4 @@ Run the production server on port 3100. Use Node 24 and Playwright Chromium or s
 4. Run node verify-landing.mjs before and after shared CSS or landing changes **without a mode argument** for the approved regression check. This default command fails closed if baselines are missing and never writes to the baseline directory.
 
 The check verifies asset hashes, live video and star animation, heading order, logo sizing and centering, source counts, search, top-right controls and horizontal overflow. Video is paused at two seconds only for capture. Full-page dimensions must match. To tolerate moving stars, fewer than 0.9% of pixels may differ by more than 30 levels in any RGB channel. Inspect both images manually for small changes below that threshold.
+
