@@ -1,29 +1,58 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
 import {ArrowUpRight,ChevronRight,Search,X,Plus,Check,Music,FileMusic,Library,Disc3,ArrowRight,Headphones,AudioLines,VolumeX,ChevronDown} from 'lucide-react'
-import {platforms as p,parse,song,demo,type Song} from './music'
+import {platforms as p,parse,song,merge,publicListens,demo,type Song} from './music'
 import '@fontsource/outfit/700.css'
 import Sky from './Sky'
 import dynamic from 'next/dynamic'
 const Universe=dynamic(()=>import('./Universe'),{ssr:false})
 import {Icon} from './Icon'
+
+const hints:Record<number,string>={
+ 0:'Select Spotify streaming history or extended history JSON. ',
+ 1:'Apple CSV needs Artist Name and Song Name or Track Description. Dated plays need Event Start Timestamp. ',
+ 2:'Takeout JSON accepts English Watched entries from YouTube Music with an artist Topic channel. Other videos are skipped. ',
+ 3:'Amazon direct access is restricted. Use CSV with Artist Name, Song Title and optionally Date Played. ',
+ 15:'Import a personal Last.fm recenttracks JSON or compatible CSV. No live Last.fm API access. '
+}
 function status(i:number){
- if(i===16)return 'Direct connection available'
- if(i===0||i===18||i===19)return 'Listening-history import available'
- if(i>=17)return i===21?'Create a playlist':'Playlist import available'
- if([1,2,4,5,6,15].includes(i))return 'Planned integration'
- return 'Currently unsupported'
+ if(i===16)return 'Live public profile · ListenBrainz'
+ if(i===18||i===19)return 'Local listening-history import'
+ if(i>=17)return i===21?'Manual playlist':'Local library or playlist import'
+ return hints[i]?'Import only · No direct account connection':'Direct access unsupported · Generic files only'
 }
 export default function Home(){
  const [rows,set]=useState<Song[]>([]),[active,select]=useState(-1),[q,search]=useState(''),[more,expand]=useState(false),[view,show]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false),[sound,mute]=useState(false)
  const audio=useRef<AudioContext|null>(null),dialog=useRef<HTMLDialogElement>(null)
  const sources=[...new Set(rows.map(r=>r.source))]
- useEffect(()=>{try{set(JSON.parse(localStorage.echo||'[]'))}catch{fail('Unable to open saved music.')}return ()=>{audio.current?.close()}},[])
+ const [authReady,ready]=useState(false)
+ useEffect(()=>{
+ let stored:Song[]=[]
+ try{stored=JSON.parse(localStorage.echo||'[]');set(stored)}catch{fail('Unable to open saved music.')}
+ const hash=location.hash
+ if(hash==='#identity-error'||hash==='#identity-ready'){
+ history.replaceState(null,'',location.pathname)
+ if(hash==='#identity-error')fail('Identity verification failed or was canceled. Check MusicBrainz grants before retrying.')
+ else{
+ wait(true)
+ open(16)
+ fetch('/api/identity?action=consume',{method:'POST'}).then(async res=>{
+ if(!res.ok)throw Error('Sign-in expired. Please try again.')
+ const profile=await res.json()
+ const incoming=await publicListens(profile.user,true)
+ if(!incoming.length)throw Error('No dated listens were returned for this account.')
+ close();save(merge(stored,incoming))
+ }).catch(e=>fail(e.message)).finally(()=>wait(false))
+ }
+ }
+ return ()=>{audio.current?.close()}
+ },[])
+
  function save(next:Song[]){
  set(next)
  try{localStorage.echo=JSON.stringify(next)}catch{fail('Browser storage full. Changes are available for this session only.')}
  }
- function open(i:number){fail('');select(i);dialog.current?.showModal()}
+ function open(i:number){fail('');select(i);if(i===16)fetch("/api/identity?action=status",{cache:"no-store"}).then(r=>r.json()).then(d=>ready(d.ready===true)).catch(()=>ready(false));dialog.current?.showModal()}
  function close(){dialog.current?.close();select(-1)}
  function toggle(){
  if(sound){audio.current?.close();mute(false);return}
@@ -33,16 +62,13 @@ export default function Home(){
  }mute(true)
  }
  async function add(form:HTMLFormElement){
- const data=new FormData(form),source=p[active]
+ const data=new FormData(form),label=String(data.get('label')||'').trim(),source=p[active]+(label?' · '+label:'')
  wait(true);fail('')
  try{
  let incoming:Song[]=[]
  if(active===21)incoming=song(Object.fromEntries(data),source)
  else if(active===16){
- const user=String(data.get('user')).trim()
- const res=await fetch('https://api.listenbrainz.org/1/user/'+encodeURIComponent(user)+'/listens?count=100',{signal:AbortSignal.timeout(15000)})
- if(!res.ok)throw Error(res.status===404?'Profile not found.':'ListenBrainz unavailable. Try again later.')
- incoming=(await res.json()).payload.listens.flatMap((r:any)=>song(r,source+' · '+user))
+ incoming=await publicListens(String(data.get('user')))
  }else for(const file of data.getAll('file') as File[]){
  if(active===17){
  const {parseBlob}=await import('music-metadata')
@@ -50,8 +76,7 @@ export default function Home(){
  }else incoming.push(...parse(await file.text(),file.name,source))
  }
  if(!incoming.length)throw Error('No usable songs found. Check the format and include artist and title.')
- const all=new Map([...rows,...incoming].map(r=>[JSON.stringify(r),r]))
- close();save([...all.values()])
+ close();save(merge(rows,incoming))
  }catch(e){fail(e instanceof Error?e.message:'Could not read music.')}finally{wait(false)}
  }
  const list=p.map((name,i)=>({name,i})).filter(({name,i})=>q?name.toLowerCase().includes(q.toLowerCase()):more||i<6)
@@ -67,7 +92,7 @@ export default function Home(){
  {!list.length&&<p>No platforms found</p>}
  {!q&&<button className="more" onClick={()=>expand(!more)}>{more?'Show fewer':'More Music Platforms'} <ChevronDown size={17} style={{transform:more?'rotate(180deg)':''}}/></button>}
  </section>
- {sources.length>0&&<div className="profiles">{sources.map(s=><button className="pill" key={s} aria-label={'Remove '+s} onClick={()=>{if(confirm('Remove all music from '+s+'?'))save(rows.filter(r=>r.source!==s))}}>{s}<X size={14}/></button>)}<button className="primary" onClick={()=>show('mine')}>Create {sources.length>1?'combined ':''}universe <ArrowRight size={18}/></button></div>}
+ {sources.length>0&&<div className="profiles">{sources.map(s=><button className="pill" key={s} aria-label={'Remove '+s} onClick={()=>{if(confirm('Disconnect and remove saved music from '+s+'?'))save(rows.filter(r=>r.source!==s))}}>{s}<X size={14}/></button>)}<button className="primary" onClick={()=>show('mine')}>Create {sources.length>1?'combined ':''}universe <ArrowRight size={18}/></button></div>}
  {active<0&&error&&<p>{error}</p>}
  <button className="local" onClick={()=>open(17)}><Library size={18}/> Import local music <ChevronRight size={15}/></button>
  </main>}
@@ -75,8 +100,11 @@ export default function Home(){
  {active>=0&&<form key={active} onSubmit={e=>{e.preventDefault();add(e.currentTarget)}}>
  <button className="dismiss" type="button" disabled={busy} onClick={close}><X/></button>
  <Icon name={p[active]}/><h2>{p[active]}</h2><small>{status(active)}</small>
- {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Load the latest 100 public listens by username. This is read-only and does not verify ownership.</p><input name="user" required placeholder="ListenBrainz username"/></>:<>
- <p>{active===17?'Select audio files to read their tags on this device.':active===0?'Select Spotify Extended Streaming History JSON, or a compatible CSV or M3U playlist.':active===20?'Use #EXTINF labels or Artist - Title filenames.':(active<17?'Direct access is unavailable. Label your own compatible file with this service. ':'')+'Use JSON objects in an array or CSV rows with artist, title, genre, album, timestamp and isrc. Only artist and title are required.'}</p>
+ {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Load up to 100 recent public listens. Looking up a username does not verify ownership.</p>
+ {authReady?<><button type="button" className="pill" disabled={busy} onClick={()=>{const form=document.createElement('form');form.action='/api/identity?action=start';form.method='POST';document.body.append(form);form.submit()}}>Verify with MusicBrainz</button><small>One-time identity check. EchoSphere immediately requests token revocation. Sign in again to update a verified snapshot.</small></>:<small>Optional MusicBrainz sign-in is not configured. Public profiles work without signing in.</small>}
+ <input name="user" required placeholder="ListenBrainz username"/></>:<>
+ <p>{active===17?'Select audio files to read tags on this device.':active===20?'Use #EXTINF labels or Artist - Title filenames.':((hints[active]|| (active<17?'No direct connection. Use a compatible file you own. ':''))+'JSON and CSV need artist and title. Optional fields include timestamp, genre, album and ISRC.')}</p>
+ {active<16&&<input name="label" maxLength={48} placeholder="Account label (optional)"/>}
  <input name="file" required multiple type="file" accept={active===17?'audio/*':active===18?'.json':active===19?'.csv':active===20?'.m3u,.m3u8':'.json,.csv,.m3u,.m3u8'}/>
  </>}
  {error&&<p role="alert">{error}</p>}

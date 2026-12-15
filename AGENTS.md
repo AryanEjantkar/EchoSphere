@@ -22,3 +22,6 @@ These rules are mandatory for every phase, including backend work.
 - Before modifying shared CSS, verify that the approved landing page remains visually unchanged. Repeat verification after the change.
 - Read DESIGN_LOCK.md first. Never update a visual baseline to silence a failure. Obtain explicit approval of the exact desktop and mobile screenshots before promoting them. Keep the WebGL renderer, fallback, audio, animated sky, original MP4 and all 22 sources functional.
 - Do not proceed to Phase 2 until the user approves the restored landing page.
+
+## Phase 2 status
+The user approved the landing images on 2026-12-15. Use design/baselines from 13371e5. Run node verify-landing.mjs after each frontend modification. Never change the approved landing appearance. Keep 127.0.0.1 port 3100. Keep secrets in ignored server-side settings. Verify every service against PROJECT_CONTEXT.md, label imported and public profiles accurately and never equate an account label with sign-in. Run node verify-sources.mjs in a clean profile. Phase 3 is blocked pending user review of Phase 2.
