@@ -51,6 +51,7 @@ function readStorage(id: string, demo: boolean) {
     const raw = localStorage.getItem(id);
     if (!raw) return blank;
     const x = JSON.parse(raw);
+    if (x?.layout === "Music Wrapped") x.layout = "Music Mosaic";
     if (
       Object.keys(x).sort().join() !== Object.keys(blank).sort().join() ||
       x.version !== 5 ||

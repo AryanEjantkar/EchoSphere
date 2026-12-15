@@ -6,7 +6,7 @@ export const layouts = [
   "Stellar Identity",
   "Galaxy Explorer",
   "Cosmic Minimal",
-  "Music Wrapped",
+  "Music Mosaic",
 ];
 export const shapes = ["Portrait", "Square", "Landscape"];
 export function download(file: string, data: Blob) {
@@ -89,7 +89,7 @@ export default function Passport({
     bg.addColorStop(0, "#060917");
     bg.addColorStop(
       0.6,
-      layout === "Music Wrapped"
+      layout === "Music Mosaic"
         ? "#351435"
         : layout === "Galaxy Explorer"
           ? "#052336"
@@ -130,7 +130,7 @@ export default function Passport({
       name || "Explorer",
       54,
       223,
-      layout === "Music Wrapped" ? 86 : 68,
+      layout === "Music Mosaic" ? 86 : 68,
       "white",
       w * 0.59,
     );
@@ -138,7 +138,7 @@ export default function Passport({
     if (p.preview) {
       g.save();
       g.translate(w * 0.78, wide ? 216 : 235);
-      g.rotate(layout === "Music Wrapped" ? 0.22 : -0.34);
+      g.rotate(layout === "Music Mosaic" ? 0.22 : -0.34);
       g.scale(0.88, layout === "Galaxy Explorer" ? 0.65 : 0.53);
       let n = 0;
       for (const [i, [genre, count]] of s.genres.slice(0, 7).entries()) {
@@ -183,7 +183,7 @@ export default function Passport({
         rows = Math.ceil(data.length / cols);
       const x = 56 + (column ? Math.floor(i / rows) : i % cols) * cw,
         y = 356 + (column ? i % rows : Math.floor(i / cols)) * dh;
-      if (layout === "Music Wrapped") {
+      if (layout === "Music Mosaic") {
         g.fillStyle = ink + "18";
         g.fillRect(x - 8, y - 23, cw - 16, dh - 7);
       }

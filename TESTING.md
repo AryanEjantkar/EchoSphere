@@ -1,0 +1,6 @@
+# Verification
+Use Node 24. Run npm test and npm run build. Start the production server on 127.0.0.1 port 3100. With Playwright Chromium available or CHROME_PATH configured, run node verify-landing.mjs, node verify-spotify.mjs and node verify-sources.mjs. These use temporary profiles. Do not update the locked image baselines.
+
+spotify.test.mjs uses isolated HTTP fixtures for callback, state expiry, PKCE, cancellation, pagination, deduplication, token rotation, retry limits, network errors, revoked grants and disconnect. It uses no real credentials. verify-spotify.mjs checks desktop and mobile setup, invalid state and the signed-out library. The file import suite does not authorize Spotify.
+
+For live testing, register the callback and configure the local Client ID as in README.md. Restart and use the Spotify button. The account owner completes Spotify login directly. Verify consent, display name where available, saved tracks, albums, accessible playlists, links, refresh, disconnect and reconnection. Check that the main imported universe remains independent. Never record the callback query, credentials, account identifiers or personal library in test artifacts. A successful build or fixture test is not live authorization.

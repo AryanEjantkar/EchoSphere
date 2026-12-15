@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests.mjs phase3.mjs phase4.mjs phase5.mjs",
+    "test": "node --test tests.mjs phase3.mjs phase4.mjs phase5.mjs spotify.test.mjs",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start"

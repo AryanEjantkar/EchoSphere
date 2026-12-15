@@ -6,6 +6,7 @@ import '@fontsource/outfit/700.css'
 import Sky from './Sky'
 import dynamic from 'next/dynamic'
 const Universe=dynamic(()=>import('./Universe'),{ssr:false})
+import {Account} from './Spotify'
 import {Icon} from './Icon'
 
 const hints:Record<number,string>={
@@ -16,6 +17,7 @@ const hints:Record<number,string>={
  15:'Import a personal Last.fm recenttracks JSON or compatible CSV. No live Last.fm API access. '
 }
 function status(i:number){
+ if(i===0)return 'Spotify account · Read only'
  if(i===16)return 'Live public profile · ListenBrainz'
  if(i===18||i===19)return 'Local listening-history import'
  if(i>=17)return i===21?'Manual playlist':'Local library or playlist import'
@@ -25,11 +27,13 @@ export default function Home(){
  const [rows,set]=useState<Song[]>([]),[active,select]=useState(-1),[q,search]=useState(''),[more,expand]=useState(false),[view,show]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false),[sound,mute]=useState(false)
  const audio=useRef<AudioContext|null>(null),dialog=useRef<HTMLDialogElement>(null)
  const sources=[...new Set(rows.map(r=>r.source))]
+ const [notice,notify]=useState('')
  const [authReady,ready]=useState(false)
  useEffect(()=>{
  let stored:Song[]=[]
  try{stored=JSON.parse(localStorage.echo||'[]');set(stored)}catch{fail('Unable to open saved music.')}
  const hash=location.hash
+ if(hash.startsWith('#spotify-')){history.replaceState(null,'',location.pathname);open(0);notify(hash==='#spotify-open'?'':hash.slice(9))}
  if(hash==='#identity-error'||hash==='#identity-ready'){
  history.replaceState(null,'',location.pathname)
  if(hash==='#identity-error')fail('Identity verification failed or was canceled. Check MusicBrainz grants before retrying.')
@@ -52,7 +56,7 @@ export default function Home(){
  set(next)
  try{localStorage.echo=JSON.stringify(next)}catch{fail('Browser storage full. Changes are available for this session only.')}
  }
- function open(i:number){fail('');select(i);if(i===16)fetch("/api/identity?action=status",{cache:"no-store"}).then(r=>r.json()).then(d=>ready(d.ready===true)).catch(()=>ready(false));dialog.current?.showModal()}
+ function open(i:number){fail('');notify('');select(i);if(i===16)fetch("/api/identity?action=status",{cache:"no-store"}).then(r=>r.json()).then(d=>ready(d.ready===true)).catch(()=>ready(false));dialog.current?.showModal()}
  function close(){dialog.current?.close();select(-1)}
  function toggle(){
  if(sound){audio.current?.close();mute(false);return}
@@ -100,6 +104,7 @@ export default function Home(){
  {active>=0&&<form key={active} onSubmit={e=>{e.preventDefault();add(e.currentTarget)}}>
  <button className="dismiss" type="button" disabled={busy} onClick={close}><X/></button>
  <Icon name={p[active]}/><h2>{p[active]}</h2><small>{status(active)}</small>
+ {active===0&&<Account notice={notice}/>}
  {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Load up to 100 recent public listens. Looking up a username does not verify ownership.</p>
  {authReady?<><button type="button" className="pill" disabled={busy} onClick={()=>{const form=document.createElement('form');form.action='/api/identity?action=start';form.method='POST';document.body.append(form);form.submit()}}>Verify with MusicBrainz</button><small>One-time identity check. EchoSphere immediately requests token revocation. Sign in again to update a verified snapshot.</small></>:<small>Optional MusicBrainz sign-in is not configured. Public profiles work without signing in.</small>}
  <input name="user" required placeholder="ListenBrainz username"/></>:<>
@@ -109,7 +114,7 @@ export default function Home(){
  </>}
  {error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={busy}>{busy?'Loading…':active===21?'Add song':active===16?'Load public profile':'Import music'}<ArrowRight size={18}/></button>
- <small>Music metadata is saved in this browser.</small></form>}</dialog></>
+ <small>{active===0?'Only optional file imports are saved in this browser.':'Music metadata is saved in this browser.'}</small></form>}</dialog></>
 }
 
 

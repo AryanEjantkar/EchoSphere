@@ -7,3 +7,6 @@
 4. Phase 4 implements Discovery Nebula, consent-based Universe Collision, shared systems, local playlist persistence, exploration progress, selective profile export and MusicBrainz caching. Follow up on larger physical-device tests, cross-device storage design and ambiguous recording editions.
 5. Phase 5 implements the Music Time Machine, historical WebGL, Cosmic Archive, evolution analytics, Cosmic Passport, Eclipse Mode, Rewind and self-comparison. Follow up on physical device tests, very large archives, exact edition resolution, transition profiling and long-duration memory tests. Phase 2 OAuth and unavailable provider connections remain deferred.
 6. Phase 6 awaits explicit user approval.
+
+## Spotify follow-up
+The dedicated local Spotify PKCE viewer is implemented. Live authorization, authorized data retrieval and account reconnection remain pending developer configuration and owner consent. Keep analytics and cross-service integration disabled for Spotify API content. Do not start another provider until the Spotify review is complete.

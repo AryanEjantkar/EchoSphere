@@ -1,0 +1,16 @@
+# EchoSphere
+Your Music. Your Universe.
+
+Use Node 24, npm ci, npm run build, then npm start -- --hostname 127.0.0.1 --port 3100. Open [EchoSphere](http://127.0.0.1:3100). Keep the application local.
+
+## Spotify account setup
+1. In the [Developer Dashboard](https://developer.spotify.com/dashboard), select your Web API app. The Personal tier requires Premium for the owner. Check User Management before inviting additional users.
+2. Add and save the exact redirect URI below. Use the numeric loopback address and no trailing slash.
+
+       http://127.0.0.1:3100/api/auth/spotify/callback
+
+3. If .env.local does not exist, copy .env.example to .env.local. Use a local text editor to set SPOTIFY_CLIENT_ID in that file. Leave SPOTIFY_CLIENT_SECRET empty. This implementation uses [Authorization Code with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow). Keep SPOTIFY_REDIRECT_URI identical to the dashboard. Do not include credentials in issues, chat, screenshots or NEXT_PUBLIC variables. Restart the local server after configuration.
+4. Choose Spotify and Connect Spotify Account. Complete consent on accounts.spotify.com. After the redirect, EchoSphere opens saved tracks in an isolated Spotify library. Select albums or playlists for additional collections. Choose a planet and Open on Spotify to play through Spotify. No file is required for this account path.
+5. Refresh Music Data reloads the current collection. Disconnect Account clears the local session. Reconnect from the Spotify dialog. See [privacy](PRIVACY.md), [API limits](API.md) and [tests](TESTING.md).
+
+Live Spotify content stays out of the multi-source engine, statistics, exports, discovery, games and Rewind. Spotify does not endorse this project. Local, independently provided files remain available as a separate optional workflow.

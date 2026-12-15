@@ -90,7 +90,7 @@ try {
   await click("Passport");
   await by("Explorer name").fill("Nova");
   for (const layout of [
-    "Music Wrapped",
+    "Music Mosaic",
     "Cosmic Minimal",
     "Galaxy Explorer",
     "Stellar Identity",

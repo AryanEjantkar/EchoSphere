@@ -1,0 +1,8 @@
+# Privacy and removal
+EchoSphere is a local, personal project. Authorization uses Spotify's login page. EchoSphere does not collect Spotify passwords. No Spotify client secret is required for PKCE. The local Node process retains temporary authorization state for ten minutes and authorized tokens and display name for up to eight hours, or until disconnect or server restart. The browser holds an opaque HTTP-only cookie. Use the loopback host only. The local HTTP configuration is unsuitable for shared hosting.
+
+Opening the viewer fetches account display name and saved tracks. Albums and playlists are requested explicitly. Music metadata is held in the viewer, never written to the application’s persistent music library. Links open Spotify. No advertising, analytics, history exports, third-party enrichment, games, profiling or cross-service processing of API data. No third-party AI service receives listening data.
+
+Use Disconnect Account in the viewer or provider dialog. The local session is removed immediately. A timestamp signals other tabs to clear their view. Close any remaining viewer tabs, especially in browsers with storage disabled. You can also remove the app from [Spotify account apps](https://www.spotify.com/account/apps/). Disconnect does not remove songs from Spotify.
+
+Optional user file imports, non-Spotify observations, playlists, archives and preferences are independent browser-local records. Remove those sources in Music profiles and delete playlists and archives separately. Clearing site data removes all local records on that origin. Anyone with the same browser profile can access local records. Downloaded exports must be removed separately.
