@@ -1,0 +1,204 @@
+body:has(.voyage) {
+  overflow: hidden;
+}
+.voyage,
+.cosmic,
+.labels {
+  position: fixed;
+  inset: 0;
+}
+.voyage {
+  background:
+    linear-gradient(#020310db, #02031195 50%, #020313ef),
+    url(/sky.jpg) center/cover;
+  color: #fff;
+}
+.cosmic {
+  touch-action: none;
+}
+.labels {
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.labels button {
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #fff;
+  text-shadow:
+    0 1px 5px #000,
+    0 0 9px #000;
+  letter-spacing: 0.035em;
+  font-size: 14px;
+  padding: 5px 10px;
+  border-radius: 22px;
+  background: #06071c70;
+  white-space: nowrap;
+  max-width: 40vw;
+  overflow: hidden;
+}
+.labels button[hidden] {
+  display: none;
+}
+.labels button:hover {
+  background: #584a8b;
+}
+.voyage nav,
+.scope,
+.routes {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.voyage nav,
+.scope,
+.caption,
+.hint,
+.export,
+.finder {
+  position: absolute;
+  z-index: 2;
+}
+.voyage nav,
+.scope {
+  top: 98px;
+}
+.voyage nav,
+.caption {
+  left: 4%;
+}
+.scope,
+.hint,
+.export,
+.finder {
+  right: 4%;
+}
+.voyage nav button,
+.routes button,
+.export,
+.voyage select {
+  border-radius: 30px;
+  border: 1px solid #ffffff30;
+  background: #0e1024c9;
+  padding: 10px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.voyage button:hover {
+  background: #403460;
+}
+.voyage svg {
+  width: 17px;
+  height: 17px;
+}
+.caption {
+  bottom: 5%;
+  max-width: 54vw;
+  text-shadow: 0 2px 12px #000;
+  pointer-events: none;
+}
+.caption button,
+.routes,
+.caption .icons {
+  pointer-events: auto;
+}
+.caption small {
+  letter-spacing: 0.22em;
+  font-size: 11px;
+}
+.caption h2 {
+  font-size: clamp(32px, 4vw, 64px);
+  line-height: 1.1;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.caption p,
+.caption .icons {
+  font-size: 16px;
+  color: #e0dff7;
+  margin: 6px 0 12px;
+}
+.routes {
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.hint {
+  font-size: 13px;
+  bottom: 5%;
+  color: #bebbd2;
+}
+.export {
+  display: flex;
+  gap: 8px;
+  color: white;
+  text-decoration: none;
+  bottom: 11%;
+}
+.finder {
+  top: 160px;
+  width: min(385px, 92vw);
+  height: 55vh;
+  background: #0b0a1df7;
+}
+.finder input {
+  width: 100%;
+  flex-shrink: 0;
+}
+.flatnote {
+  text-align: center;
+  color: #cbbdf8;
+}
+@media (max-width: 950px) {
+  .voyage nav span,
+  .hint {
+    display: none;
+  }
+  .voyage nav button,
+  .voyage select {
+    padding: 9px 11px;
+  }
+  .caption {
+    max-width: 92vw;
+  }
+}
+@media (max-width: 750px) {
+  .voyage nav {
+    top: 70px;
+    right: 4%;
+    justify-content: space-between;
+  }
+  .scope {
+    top: 116px;
+    left: 4%;
+  }
+  .voyage select {
+    max-width: 45vw;
+    height: 35px;
+    font-size: 12px;
+  }
+  .caption {
+    bottom: 3%;
+    width: 92vw;
+  }
+  .caption h2 {
+    font-size: 31px;
+  }
+  .caption .icons,
+  .caption p,
+  .labels button {
+    font-size: 13px;
+  }
+  .export {
+    bottom: auto;
+    top: 158px;
+  }
+  .labels button {
+    padding: 3px 6px;
+  }
+  .finder {
+    height: 63vh;
+  }
+}

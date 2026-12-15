@@ -1,0 +1,403 @@
+import {
+  Component,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
+import dynamic from "next/dynamic";
+import {
+  ArrowLeft,
+  Earth,
+  Orbit,
+  Search,
+  Sparkles,
+  Plus,
+  Check,
+  Download,
+  X,
+  Music2,
+} from "lucide-react";
+import { group, norm, type Song } from "./music";
+import { cluster, type Quality, type View } from "./cosmos";
+import { Icon } from "./Icon";
+import Flat from "./FlatUniverse";
+import Sky from "./Sky";
+import "./universe.css";
+const Space = dynamic(() => import("./Space"), { ssr: false });
+const overview: View = { level: "overview", index: 0 };
+class Guard extends Component<{ children: ReactNode; fail: () => void }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.fail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+export default function Universe({
+  rows,
+  demoMode,
+}: {
+  rows: Song[];
+  demoMode: boolean;
+}) {
+  const [flat, setFlat] = useState(() => {
+    try {
+      const c = document.createElement("canvas").getContext("webgl2");
+      c?.getExtension("WEBGL_lose_context")?.loseContext();
+      return !c;
+    } catch {
+      return true;
+    }
+  });
+  const [source, filter] = useState(""),
+    [month, date] = useState(""),
+    [playlist, add] = useState<Song[]>([]),
+    [query, search] = useState("");
+  const [history, travel] = useState<View[]>([overview]),
+    [quality, setQ] = useState<Quality>(innerWidth < 750 ? "Low" : "Medium"),
+    [burst, explode] = useState(0),
+    [open, show] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const view = history[history.length - 1];
+  const sources = useMemo(
+    () => [...new Set(rows.map((r) => r.source))],
+    [rows],
+  );
+  const months = useMemo(
+    () =>
+      [
+        ...new Set(
+          rows
+            .filter((r) => r.time)
+            .map((r) => new Date(r.time).toISOString().slice(0, 7)),
+        ),
+      ].sort(),
+    [rows],
+  );
+  const tracks = useMemo(
+    () =>
+      group(
+        rows.filter(
+          (r) =>
+            (!source || source === r.source) &&
+            (!month ||
+              (r.time && new Date(r.time).toISOString().slice(0, 7) <= month)),
+        ),
+      ),
+    [source, month, rows],
+  );
+  const galaxies = useMemo(() => cluster(tracks), [tracks]);
+  const track = tracks[view.index],
+    g = galaxies.find((g) => g.ids.includes(view.index));
+  const ids = g?.artists.get(norm(track?.artist || "")) || [];
+  function go(v: View) {
+    travel((h) => [...h.slice(-40), v]);
+    show(false);
+    search("");
+  }
+  function back() {
+    if (open) {
+      show(false);
+      return;
+    }
+    travel((h) => (h.length > 1 ? h.slice(0, -1) : [overview]));
+  }
+  function reset() {
+    travel([{ ...overview }]);
+    search("");
+  }
+  function find() {
+    show(true);
+    requestAnimationFrame(() => input.current?.focus());
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        back();
+        return;
+      }
+      if (
+        (e.target as HTMLElement).matches("input,select,textarea") ||
+        e.metaKey ||
+        e.ctrlKey
+      )
+        return;
+      if (e.key === "/") {
+        e.preventDefault();
+        find();
+      }
+      if (e.key === "h") go({ level: "home", index: 0 });
+      if (e.key === "o") go({ ...overview });
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open]);
+  if (flat)
+    return (
+      <>
+        <Sky />
+        <div className="flatnote">Canvas 2D · WebGL unavailable</div>
+        <Flat rows={rows} demoMode={demoMode} />
+      </>
+    );
+  const { level } = view,
+    star = level === "system",
+    planet = level === "planet";
+  const related = star ? ids.map((i) => tracks[i]) : track ? [track] : [];
+  const listed = (t: Song) =>
+    t.isrc || JSON.stringify([norm(t.artist), norm(t.title)]);
+  const included = track && playlist.some((t) => listed(t) === listed(track));
+  const results = tracks
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) =>
+      norm(t.artist + " " + t.title + " " + (t.genre || "")).includes(
+        norm(query),
+      ),
+    );
+  return (
+    <div className="voyage">
+      <Guard fail={() => setFlat(true)}>
+        <Space
+          {...{ tracks, galaxies, quality, view, go, burst }}
+          fallback={() => setFlat(true)}
+        />
+      </Guard>
+      <nav>
+        <button aria-label="Back" title="Back (Esc)" onClick={back}>
+          <ArrowLeft />
+        </button>
+        <button
+          aria-label="Home"
+          title="Home (H)"
+          onClick={() => go({ level: "home", index: 0 })}
+        >
+          <Earth />
+          <span>Home</span>
+        </button>
+        <button
+          aria-label="Universe Overview"
+          title="Universe Overview (O)"
+          onClick={() => go({ ...overview })}
+        >
+          <Orbit />
+          <span>Overview</span>
+        </button>
+        <button aria-label="Search" title="Search (/)" onClick={find}>
+          <Search />
+          <span>Search</span>
+        </button>
+        <button
+          aria-label="Replay Big Bang"
+          title="Replay Big Bang"
+          onClick={() => {
+            go({ ...overview });
+            explode((b) => b + 1);
+          }}
+        >
+          <Sparkles />
+        </button>
+        <select
+          aria-label="Graphics"
+          value={quality}
+          onChange={(e) => setQ(e.target.value as Quality)}
+        >
+          {["Low", "Medium", "High"].map((q) => (
+            <option key={q}>{q}</option>
+          ))}
+        </select>
+      </nav>
+      <div className="scope">
+        <select
+          aria-label="Platform"
+          value={source}
+          onChange={(e) => {
+            filter(e.target.value);
+            reset();
+          }}
+        >
+          <option value="">
+            {demoMode ? "Demo universe" : "All platforms"}
+          </option>
+          {sources.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {!!months.length && (
+          <select
+            aria-label="Listening timeline"
+            value={month}
+            onChange={(e) => {
+              date(e.target.value);
+              reset();
+            }}
+          >
+            <option value="">All time</option>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                Through {m}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="caption">
+        <small>
+          {
+            {
+              overview: "UNIVERSE OVERVIEW",
+              galaxy: "GENRE GALAXY",
+              home: "HOME PLANET",
+              system: "ARTIST STAR",
+              planet: "SONG PLANET",
+            }[level]
+          }
+        </small>
+        <h2>
+          {level === "home"
+            ? "Earth"
+            : level === "overview"
+              ? demoMode
+                ? "Demo universe"
+                : "Your universe"
+              : level === "galaxy"
+                ? g?.name
+                : star
+                  ? track?.artist
+                  : track?.title}
+        </h2>
+        {(planet || star) && track ? (
+          <>
+            <div className="icons">
+              {planet && (
+                <button onClick={() => go({ level: "system", index: ids[0] })}>
+                  {track.artist}
+                </button>
+              )}
+              {[...new Set(related.flatMap((t) => [...t.sources]))].map((s) => (
+                <span key={s} title={s}>
+                  {s === "Demo" ? (
+                    <Music2 />
+                  ) : s === "Hungama Music" ? (
+                    s
+                  ) : (
+                    <Icon name={s} />
+                  )}
+                </span>
+              ))}
+              {related.reduce((a, t) => a + t.times.size, 0)} recorded plays
+            </div>
+            {planet && (
+              <>
+                <p>{[...track.albums.values()].join(", ")}</p>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    add(
+                      included
+                        ? playlist.filter((t) => listed(t) !== listed(track))
+                        : [...playlist, track],
+                    )
+                  }
+                >
+                  {included ? <Check /> : <Plus />}
+                  {included ? "Remove from playlist" : "Add to playlist"}
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <p>
+            {level === "galaxy"
+              ? g?.artists.size + " artists · " + g?.ids.length + " songs"
+              : galaxies.length + " galaxies · " + tracks.length + " songs"}
+          </p>
+        )}
+        <div className="routes">
+          {level === "home" && (
+            <button onClick={() => go({ ...overview })}>
+              Explore universe
+            </button>
+          )}
+          {level === "overview" &&
+            galaxies.map((g) => (
+              <button
+                key={g.name}
+                onClick={() => go({ level: "galaxy", index: g.ids[0] })}
+              >
+                {g.name}
+              </button>
+            ))}
+          {level === "galaxy" &&
+            g &&
+            [...g.artists.values()].map(([i]) => (
+              <button key={i} onClick={() => go({ level: "system", index: i })}>
+                {tracks[i].artist}
+              </button>
+            ))}
+          {star &&
+            ids.map((i) => (
+              <button key={i} onClick={() => go({ level: "planet", index: i })}>
+                {tracks[i].title}
+              </button>
+            ))}
+        </div>
+      </div>
+      <div className="hint">
+        Drag to orbit · Scroll or pinch to zoom · / to search
+      </div>
+      {!!playlist.length && (
+        <a
+          className="export"
+          download="EchoSphere.csv"
+          href={
+            "data:text/csv;charset=utf-8," +
+            encodeURIComponent(
+              "artist,title,album,isrc\n" +
+                playlist
+                  .map((t) =>
+                    [t.artist, t.title, t.album, t.isrc]
+                      .map(
+                        (x) =>
+                          '"' +
+                          x.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') +
+                          '"',
+                      )
+                      .join(","),
+                  )
+                  .join("\n"),
+            )
+          }
+        >
+          <Download size={16} /> Export playlist ({playlist.length})
+        </a>
+      )}
+      {open && (
+        <aside className="finder panel">
+          <button aria-label="Close search" onClick={() => show(false)}>
+            <X />
+          </button>
+          <input
+            ref={input}
+            placeholder="Find artist or song"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <small>{results.length} songs</small>
+          <div className="songs">
+            {results.slice(0, 200).map(({ t, i }) => (
+              <button key={i} onClick={() => go({ level: "planet", index: i })}>
+                {t.title} · {t.artist}
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}

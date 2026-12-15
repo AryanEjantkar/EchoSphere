@@ -1,0 +1,6 @@
+node_modules
+.next
+.preview
+*.tsbuildinfo
+.env*
+next-env.d.ts
