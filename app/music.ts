@@ -23,6 +23,10 @@ export const platforms = [
   "M3U/M3U8 playlist import",
   "Manual playlist creation",
 ];
+function playback(v: unknown) {
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 && n <= 86400000 ? n : undefined;
+}
 export type Song = {
   genre?: string;
   artist: string;
@@ -30,6 +34,7 @@ export type Song = {
   album: string;
   isrc: string;
   time: number;
+  playedMs?: number;
   source: string;
   recordingId?: string;
   artistId?: string;
@@ -113,6 +118,7 @@ export function song(r: any, source: string): Song[] {
           title,
           genre: str(m.genre || m.additional_info?.genre),
           time,
+          playedMs: playback(r.ms_played ?? r.msPlayed ?? r.played_ms),
           album: str(
             m.album?.["#text"] ||
               m.album ||
@@ -306,6 +312,7 @@ export function group(rows: Song[]) {
       uid: string;
       memberships: Set<string>;
       credits: Set<string>;
+      durations: Map<number, number>;
       sourceTimes: Map<string, Set<number>>;
       sources: Set<string>;
       times: Set<number>;
@@ -323,6 +330,7 @@ export function group(rows: Song[]) {
         uid: id,
         memberships: new Set(),
         credits: new Set(),
+        durations: new Map(),
         sourceTimes: new Map(),
         sources: new Set(),
         times: new Set(),
@@ -351,6 +359,10 @@ export function group(rows: Song[]) {
       g.versionType = r.versionType;
     }
     if (r.time) {
+      if (r.playedMs) {
+        const sec = Math.floor(r.time / 1000);
+        if (!g.durations.has(sec)) g.durations.set(sec, r.playedMs);
+      }
       if (!g.sourceTimes.has(r.source)) g.sourceTimes.set(r.source, new Set());
       g.sourceTimes.get(r.source)!.add(Math.floor(r.time / 1000));
     }

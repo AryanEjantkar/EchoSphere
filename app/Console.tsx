@@ -7,12 +7,14 @@ import { Satellite, Orbit, Rocket, Activity, X } from "lucide-react";
 import "./explore.css";
 
 export default function Console({
+  historyView,
   mission: m,
   view,
   tracks,
   galaxies,
   demo,
 }: {
+  historyView: (v: string) => void;
   mission: Mission;
   view: View;
   tracks: Track[];
@@ -167,6 +169,15 @@ export default function Console({
           <h3>{m.panel === "Station" ? "Space station" : m.panel}</h3>
           {m.panel === "Station" && (
             <>
+              <button onClick={() => historyView("Timeline")}>
+                Music Time Machine
+              </button>
+              <button onClick={() => historyView("Evolution")}>
+                Musical evolution
+              </button>
+              <button onClick={() => historyView("Passport")}>
+                Cosmic Passport
+              </button>
               <p>
                 {tracks.length} songs · {galaxies.length} galaxies
               </p>
@@ -254,6 +265,9 @@ export default function Console({
           )}
           {m.panel === "Events" && (
             <>
+              <button onClick={() => historyView("Eclipse")}>
+                Eclipse Mode
+              </button>
               <p>
                 {!a.history
                   ? "Requires dated listens spanning at least 14 days."

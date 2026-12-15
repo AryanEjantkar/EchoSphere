@@ -31,6 +31,7 @@ import { Icon } from "./Icon";
 import Flat from "./FlatUniverse";
 import Sky from "./Sky";
 import "./universe.css";
+const HistoryView = dynamic(() => import("./HistoryView"), { ssr: false });
 const Hub = dynamic(() => import("./Hub"), { ssr: false });
 const Space = dynamic(() => import("./Space"), { ssr: false });
 const overview: View = { level: "overview", index: 0 };
@@ -210,6 +211,17 @@ export default function Universe({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [open, settings, hub]);
+  if (hub.startsWith("time:"))
+    return (
+      <HistoryView
+        tracks={tracks}
+        store={store}
+        demo={demoMode}
+        quality={quality}
+        initial={hub.slice(5)}
+        close={() => setHub("")}
+      />
+    );
   if (hub)
     return (
       <Hub
@@ -243,6 +255,9 @@ export default function Universe({
         <button className="pill" onClick={() => setFlat(false)}>
           Retry 3D
         </button>
+        <button className="pill" onClick={() => setHub("time:Timeline")}>
+          Music Time Machine
+        </button>
         <Flat rows={rows} demoMode={demoMode} playlist={playlist} add={add} />
       </>
     );
@@ -269,6 +284,7 @@ export default function Universe({
       </Guard>
       <Console
         key={source + month}
+        historyView={(v) => setHub("time:" + v)}
         mission={mission}
         tracks={tracks}
         view={view}

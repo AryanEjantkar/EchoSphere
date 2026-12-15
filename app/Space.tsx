@@ -56,6 +56,7 @@ function World({
     cloud.wrapS = T.RepeatWrapping;
     cloud.wrapT = T.RepeatWrapping;
     const geometries = new Map<number, T.SphereGeometry>();
+    const farStars: T.Mesh[] = [];
     function body(
       parent: T.Object3D,
       r: number,
@@ -148,6 +149,7 @@ function World({
             tracks[i].artist,
             8.7,
           );
+        farStars.push(star);
         star.add(glow("#fff6cd", 6.2, halo, 0.85));
         if (rebuild && !ids.includes(windowIndex)) return;
         const planets = ids.slice(0, 18);
@@ -295,6 +297,27 @@ function World({
     window.addEventListener("keydown", key);
     if (camera.position.lengthSq() === 0)
       camera.position.set(0, 0, wide ? 143 : 95);
+    const pointsGeo = new T.BufferGeometry();
+    const starPositionsBuffer = new T.BufferAttribute(
+      new Float32Array(farStars.length * 3),
+      3,
+    );
+    pointsGeo.setAttribute("position", starPositionsBuffer);
+    const lod = new T.Points(
+      pointsGeo,
+      new T.PointsMaterial({
+        size: 0.94,
+        color: "#ffe7bd",
+        transparent: true,
+        map: halo,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    lod.frustumCulled = false;
+    lod.raycast = () => {};
+    scene.add(lod);
+    let delayed = 0;
     update.current = (dt) => {
       const { view: v, burst: b } = current.current;
       t += Math.min(dt, 0.1);
@@ -421,6 +444,29 @@ function World({
       }
       if ((!piloting && controls.enabled) || moving) controls.update();
       camera.updateMatrixWorld();
+      const far =
+        v.level === "overview" &&
+        !current.current.mission.free &&
+        camera.position.length() > 65 &&
+        quality !== "High";
+      lod.visible = far;
+      farStars.forEach((star, i) => {
+        star.visible = !far;
+        if (far) {
+          const p = star.matrixWorld.elements;
+          starPositionsBuffer.setXYZ(i, p[12], p[13], p[14]);
+        }
+      });
+      if (far) starPositionsBuffer.needsUpdate = true;
+      if (dt > 0.038 && quality === "Medium" && ++delayed === 40) {
+        gl.setPixelRatio(Math.min(0.84, gl.getPixelRatio()));
+        dust.forEach((o) =>
+          o.geometry.setDrawRange(
+            0,
+            Math.floor(o.geometry.attributes.position.count * 0.7),
+          ),
+        );
+      }
       extra.draw(v, active, Math.min(0.1, dt), reduced, flight);
       visible.forEach((n) => {
         const tag = tags[nodes.indexOf(n)];
@@ -437,6 +483,9 @@ function World({
       });
     };
     return () => {
+      scene.remove(lod);
+      lod.geometry.dispose();
+      lod.material.dispose();
       extra.dispose();
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", lost);

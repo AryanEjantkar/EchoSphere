@@ -1,0 +1,80 @@
+.hub4.h5 .bar4 {
+  overflow-x: auto;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+.h5 .bar4 button {
+  flex-shrink: 0;
+}
+.h5 .head4 {
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+.h5 .head4 h2 {
+  font-size: clamp(25px, 3.2vw, 54px);
+}
+.h5 .pass5 {
+  width: 100%;
+  display: block;
+  border: 1px solid #b9aeff4d;
+  border-radius: 19px;
+  box-shadow: 0 12px 40px #0004;
+}
+.h5 .bars5 {
+  height: 90px;
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.h5 .bars5 button {
+  background: linear-gradient(#94eefc, #8563f3);
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  max-width: 25px;
+  border: none;
+  border-radius: 5px;
+}
+.h5 .tools4 label {
+  font-size: 14px;
+  margin: 9px 0;
+  color: #d9d7ff;
+}
+.h5 .tools4 input[type="range"] {
+  accent-color: #b7abff;
+  padding: 0;
+}
+.h5 .chapter5 {
+  display: block;
+  margin: 5px 0;
+  width: 100%;
+  text-align: left;
+}
+.h5 .legend4 {
+  overflow: hidden;
+  max-height: 3em;
+}
+.h5 .tools4 button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 850px) {
+  .hub4.h5 .bar4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hub4.h5 .bar4 button {
+    padding: 7px 1px;
+    font-size: 12px;
+    justify-content: center;
+  }
+  .h5 .head4 h2 {
+    font-size: 22px;
+  }
+  .h5 .map4 button {
+    transform: translate(-50%, 2px);
+  }
+  .h5 .tools4 {
+    padding-bottom: 45px;
+  }
+}
