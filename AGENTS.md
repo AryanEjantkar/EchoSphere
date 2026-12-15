@@ -6,3 +6,19 @@ Before enabling any provider, review its current official authorization, scopes,
 
 ## Phase 1.5
 Preserve the landing page and original video. Keep WebGL initialization behind the explorer boundary. Space owns Three.js scene resources and OrbitControls. Dispose owned geometry, materials and listeners on rebuild. Leave shared useLoader textures in cache. Respect reduced motion and retain FlatUniverse for WebGL2 failures. Do not infer genre or plays. Test missing and mixed genre imports, provider filters, timeline, navigation, search, playlist export, resize, context loss and all three presets. Record renderer, viewport, preset and sampling method with frame rates. Do not present a browser animation rate as GPU timing.
+
+## Permanent landing page and branding lock
+
+These rules are mandatory for every phase, including backend work.
+
+- Never redesign the landing page without explicit user approval.
+- Never replace, regenerate, distort or recolour the original EchoSphere logo.
+- Never move the approved logo or heading back to the top-left corner.
+- Never change the approved typography, branding layout or visual hierarchy without permission.
+- Never modify the original PDF or MP4 assets.
+- Backend development must not alter the approved frontend appearance.
+- New features must follow the existing design system.
+- Keep landing page styles isolated from universe exploration styles.
+- Before modifying shared CSS, verify that the approved landing page remains visually unchanged. Repeat verification after the change.
+- Read DESIGN_LOCK.md first. Never update a visual baseline to silence a failure. Obtain explicit approval of the exact desktop and mobile screenshots before promoting them. Keep the WebGL renderer, fallback, audio, animated sky, original MP4 and all 22 sources functional.
+- Do not proceed to Phase 2 until the user approves the restored landing page.
