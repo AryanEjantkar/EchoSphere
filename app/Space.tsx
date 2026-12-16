@@ -33,11 +33,14 @@ function World({
     galaxies.length > 12 ||
     galaxies.some((g) => g.artists.size > cap.systems || g.ids.length > 18);
   const windowIndex = rebuild ? view.index : 0;
+  const expanded = useRef(false);
+  const lastTarget = useRef(new T.Vector3());
   useEffect(() => {
     const canvas = gl.domElement,
       parent = canvas.closest(".cosmic")!,
       labels = parent.querySelector(".labels")!;
     const controls = new OrbitControls(camera, canvas);
+    controls.target.copy(lastTarget.current);
     controls.enableDamping = true;
     controls.dampingFactor = 0.085;
     controls.enablePan = false;
@@ -102,10 +105,11 @@ function World({
     shown.forEach((g, j) => {
       const disk = new T.Group(),
         theta = (2 * Math.PI * j) / shown.length + 0.53;
-      const radius = wide ? 46 : 25;
+      const portrait = canvas.clientHeight > canvas.clientWidth;
+      const radius = wide ? 39 : 23;
       disk.position.set(
-        Math.cos(theta) * radius,
-        Math.sin(theta) * radius * 0.64,
+        Math.cos(theta) * radius * (portrait ? 0.64 : 1),
+        Math.sin(theta) * radius * (portrait ? 1 : 0.64),
         -6 + Math.sin(j * 4) * 4,
       );
       disk.rotation.set(0.82 + Math.sin(j) * 0.25, 0.28 * Math.cos(j), theta);
@@ -180,12 +184,17 @@ function World({
             orbit,
             size,
             2,
-            ["#718dff", "#fb8355", "#44d9c2", "#cc77ff"][id % 4],
+            hue(tracks[id].uid),
             { level: "planet", index: id },
             tracks[id].title,
             size * 4.25,
           );
           planet.position.x = d;
+          planet.rotation.z =
+            [...tracks[id].uid].reduce(
+              (a, c) => (a * 31 + c.charCodeAt(0)) % 628,
+              0,
+            ) / 100;
           if (tracks[id].albums.size) {
             const ring = new T.Mesh(
               new T.RingGeometry(1.12, 1.28, 48),
@@ -325,7 +334,11 @@ function World({
         start = t;
         lastBurst = b;
       }
-      const bang = reduced ? 1 : Math.min(1, (t - start) / 2.15);
+      const bang =
+        reduced || (expanded.current && b === 0)
+          ? 1
+          : Math.min(1, (t - start) / 2.15);
+      if (bang === 1) expanded.current = true;
       flash.visible = bang < 0.85;
       flash.material.opacity = 2.5 * (1 - bang) ** 4;
       flash.scale.setScalar(40 + bang * 135);
@@ -401,8 +414,15 @@ function World({
         });
       }
       const distance =
-        (active?.distance || (wide ? 100 : 59)) *
-        Math.max(1, (v.level === "overview" ? 1.42 : 1) / aspect);
+        (active?.distance || (wide ? 86 : 56)) *
+        Math.max(
+          1,
+          (v.level === "overview"
+            ? canvas.clientHeight > canvas.clientWidth
+              ? 0.9
+              : 1.27
+            : 1) / aspect,
+        );
       const piloting = extra.flight(Math.min(0.07, dt));
       if (piloting) {
         controls.enabled = false;
@@ -487,6 +507,7 @@ function World({
       lod.geometry.dispose();
       lod.material.dispose();
       extra.dispose();
+      lastTarget.current.copy(controls.target);
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("pointerdown", down);

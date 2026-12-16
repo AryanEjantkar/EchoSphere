@@ -1,0 +1,174 @@
+.librarySpace .libTop,
+.librarySpace .libTrail,
+.librarySpace .libInfo,
+.librarySpace .libDrawer {
+  position: fixed;
+  z-index: 4;
+  left: 3vw;
+}
+.librarySpace .libTop,
+.librarySpace .libRow,
+.librarySpace .libTrail,
+.librarySpace .libPair {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.librarySpace .libTop {
+  top: 20px;
+  right: 3vw;
+}
+.librarySpace .libTop a {
+  margin-right: auto;
+}
+.librarySpace
+  :is(.libTop, .libDrawer, .libInfo, .libTrail)
+  :is(button, a, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  text-decoration: none;
+  gap: 6px;
+  font-size: 14px;
+  padding: 9px 14px;
+  border: 1px solid #c1c6ff38;
+  border-radius: 26px;
+  background: #090b22c9;
+  min-height: 40px;
+}
+.librarySpace svg {
+  width: 17px;
+  height: 17px;
+}
+.librarySpace .libTrail {
+  top: 72px;
+  font-size: 13px;
+}
+.librarySpace .libTrail button {
+  max-width: 24vw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  display: block;
+  background: transparent;
+  border: none;
+  padding: 4px;
+}
+.librarySpace .libInfo {
+  bottom: 4vh;
+  max-width: min(530px, 94vw);
+  text-shadow: 0 2px 12px black;
+}
+.librarySpace .libInfo small {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #b4ccff;
+}
+.librarySpace .libInfo h2 {
+  font-size: clamp(24px, 3vw, 48px);
+  line-height: 1.07;
+  margin: 7px 0 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.librarySpace .libDrawer {
+  inset: 78px 2vw 3vh auto;
+  z-index: 6;
+  width: min(414px, 96vw);
+  overflow: auto;
+  background: linear-gradient(145deg, #141932f5, #070919f5);
+  border: 1px solid #adb3ff45;
+  border-radius: 24px;
+  box-shadow: 0 16px 68px #0008;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.librarySpace .libDrawer > * {
+  margin-bottom: 12px;
+}
+.librarySpace .libDrawer input {
+  width: 100%;
+}
+.librarySpace .libDrawer button {
+  margin: 2px;
+  max-width: 100%;
+  text-align: left;
+}
+.librarySpace .libPair {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 3px;
+}
+.librarySpace .libDrawer .libPair button {
+  border: none;
+  border-radius: 10px;
+  justify-content: start;
+}
+.librarySpace .libDrawer summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.librarySpace :is(.libDrawer, .libInfo) p {
+  font-size: 14px;
+  margin: 9px 0;
+}
+.librarySpace
+  :is(.libTop, .libDrawer, .libInfo)
+  button:is(:hover, [aria-pressed="true"]) {
+  background: #583f99;
+}
+.librarySpace .flatLib {
+  margin-top: 116px;
+  overflow: auto;
+  height: 70dvh;
+}
+.librarySpace .labels button {
+  max-width: 17vw;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+@media (max-width: 750px) {
+  .librarySpace .libTop {
+    top: 12px;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .librarySpace .libTop :is(a, button),
+  .librarySpace .libRow :is(button, a, select) {
+    padding: 8px;
+    font-size: 12px;
+    min-width: 36px;
+  }
+  .librarySpace .libTrail {
+    top: 58px;
+  }
+  .librarySpace .libDrawer {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 74dvh;
+    padding: 14px 12px 28px;
+    border-radius: 22px 22px 0 0;
+  }
+  .librarySpace .libInfo {
+    bottom: 18px;
+  }
+  .librarySpace .labels button {
+    max-width: 29vw;
+    font-size: 11px;
+    padding: 4px;
+  }
+}
+.librarySpace .libInfo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -50px -60px -5vh -4vw;
+  background: linear-gradient(0deg, #030514ee, #040719c7 68%, transparent);
+  mask-image: linear-gradient(90deg, black calc(100% - 64px), transparent);
+}

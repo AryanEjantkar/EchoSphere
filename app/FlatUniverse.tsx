@@ -4,7 +4,7 @@ import {group,norm,type Song} from './music'
 import {Icon} from './Icon'
 import {Plus,Minus,Check,Download} from 'lucide-react'
 function hash(s:string){let n=0;for(const c of s)n=(31*n+c.charCodeAt(0))>>>0;return n}
-export default function Universe({rows,demoMode,playlist,add}:{rows:Song[],demoMode:boolean,playlist:Song[],add:(songs:Song[])=>void}){
+export default function Universe({rows,demoMode,playlist,add,isolated=false}:{isolated?:boolean,rows:Song[],demoMode:boolean,playlist:Song[],add:(songs:Song[])=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),zoom=useRef(1)
  const [source,filter]=useState(''),[month,date]=useState(''),[focus,pick]=useState(0),[star,mode]=useState(false),[query,search]=useState('')
  const sources=[...new Set(rows.map(r=>r.source))]
@@ -73,9 +73,9 @@ export default function Universe({rows,demoMode,playlist,add}:{rows:Song[],demoM
  <div className="space"><canvas ref={canvas}/><div className="tools"><button className="round" aria-label="Zoom in" onClick={()=>zoom.current=Math.min(6,zoom.current*1.25)}><Plus/></button>Drag to rotate · Select a star or planet<button className="round" aria-label="Zoom out" onClick={()=>zoom.current=Math.max(.2,zoom.current*.8)}><Minus/></button></div></div>
  <aside className="panel">{track?<><small>{star?'ARTIST STAR':'SONG PLANET'}</small><h2>{star?track.artist:track.title}</h2>
  {star?<p>{related.length} songs</p>:<><button onClick={()=>mode(true)}>{track.artist}</button><p>{[...track.albums.values()].join(', ')}</p></>}
- <div className="icons">{[...new Set((star?related:[track]).flatMap(t=>[...t.sources]))].map(s=><span key={s} title={s}>{s==="Hungama Music"?s:<Icon name={s}/>}</span>)}</div>
- <p>{(star?related:[track]).reduce((n,t)=>n+t.times.size,0)} recorded plays</p>
- {!star&&<button className="primary" onClick={()=>add(included?playlist.filter(t=>listed(t)!==listed(track)):[...playlist,track])}>{included?<Check/>:<Plus/>}{included?'Remove from playlist':'Add to playlist'}</button>}
+ <div className="icons">{[...new Set((star?related:[track]).flatMap(t=>[...t.sources]))].map(s=><span key={s} title={s}>{isolated||s==="Hungama Music"?s:<Icon name={s}/>}</span>)}</div>
+ {!isolated&&<p>{(star?related:[track]).reduce((n,t)=>n+t.times.size,0)} recorded plays</p>}
+ {!isolated&&!star&&<button className="primary" onClick={()=>add(included?playlist.filter(t=>listed(t)!==listed(track)):[...playlist,track])}>{included?<Check/>:<Plus/>}{included?'Remove from playlist':'Add to playlist'}</button>}
  </>:<p>No matches</p>}
  {!!playlist.length&&<a download="EchoSphere.csv" href={'data:text/csv;charset=utf-8,'+encodeURIComponent('artist,title,album,isrc\n'+playlist.map(t=>[t.artist,t.title,t.album,t.isrc].map(x=>'"'+x.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\n'))}><Download size={16}/> Export playlist ({playlist.length})</a>}
  <small>{star?'ARTIST SONGS':'SONGS'} · {star?related.length:tracks.length}</small><div className="songs">{tracks.map((t,i)=>!star||related.includes(t)?<button key={i} onClick={()=>choose(i)}>{t.title} · {t.artist}</button>:null)}</div>

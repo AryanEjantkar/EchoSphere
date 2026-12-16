@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { Icon } from "./Icon";
 import type { Song } from "./music";
-const Chart = dynamic(() => import("./Chart"), { ssr: false });
+const LibrarySpace = dynamic(() => import("./LibrarySpace"), { ssr: false });
 const base = "/api/auth/spotify/";
 const messages = {
   missing:
@@ -172,7 +172,7 @@ export default function Library() {
     [err, fail] = useState(""),
     [busy, wait] = useState(true),
     [connected, mark] = useState(false),
-    [flat, fallback] = useState(false),
+    [target, focus] = useState<import("./LibrarySpace").Target>(),
     [stats, report] = useState(""),
     [info, note] = useState("");
   const seq = useRef(0),
@@ -288,204 +288,179 @@ export default function Library() {
     };
   }, []);
   const start = Math.floor(selected / 20) * 20;
-  const stars = useMemo(
-    () =>
-      list.slice(start, start + 20).map((t) => ({
-        ...t,
-        kind: "song" as const,
-        score: 0,
-        origin: "Spotify",
-        reason: "Library entry",
-      })),
-    [list, start],
-  );
   const t = list[selected];
   const href = (x: Entry) => "https://open.spotify.com/" + x.type + "/" + x.id;
+
+  const collections = useMemo(
+    () =>
+      list[0]?.type === "playlist"
+        ? list.map((x) => ({
+            id: x.id,
+            name: x.title,
+            playlist: true,
+            entries: [],
+          }))
+        : [
+            {
+              id: kind,
+              name: title,
+              playlist: !Object.hasOwn(labels, kind),
+              entries: list
+                .filter((x) => x.type === "track")
+                .map((x) => ({
+                  id: x.id,
+                  title: x.title,
+                  artist: x.artist || "Unknown artist",
+                  system: x.artist || x.id,
+                  credit: x.artist,
+                  href: href(x),
+                  album: x.album,
+                })),
+            },
+          ],
+    [kind, title, list],
+  );
   return (
-    <div className="hub4">
-      <div className="bar4">
-        <button onClick={() => location.assign("/")}>← EchoSphere</button>
-        <Icon name="Spotify" />
-        Spotify
-      </div>
-      <div className="body4">
-        <section className="stage4">
-          {stars.length > 0 && !flat && (
-            <Chart
-              quality={innerWidth < 750 ? "Low" : "Medium"}
-              stars={stars}
-              mode={Object.hasOwn(labels, kind) ? "Library" : "Playlists"}
-              select={(_, i) => {
-                if (i != null) pick(i + start);
-              }}
-              fail={() => fallback(true)}
-            />
-          )}
-          <div className="head4">
-            <small>SPOTIFY · LIBRARY ONLY</small>
-            <h2>{title}</h2>
+    <LibrarySpace
+      key={kind}
+      provider="Spotify"
+      collections={collections}
+      target={target?.collection === kind ? target : undefined}
+      choose={(id) => {
+        if (id !== kind)
+          void load(id, list.find((x) => x.id === id)?.title || "Playlist");
+      }}
+      status={
+        busy ? "Loading Spotify library…" : err || title || "No music loaded."
+      }
+      warning={err}
+    >
+      {!busy && (
+        <div className="libRow">
+          <button onClick={() => load(kind, labels[kind] || title, 0, true)}>
+            Retry
+          </button>
+          <button onClick={connect}>Reconnect Spotify</button>
+        </div>
+      )}
+      <h3>
+        {connected ? "Connected" + (name ? " · " + name : "") : "Spotify"}
+      </h3>
+      {stats && (
+        <p>
+          {stats} · {list.length} unique loaded
+        </p>
+      )}
+      {!busy && (err || !connected || !list.length) && (
+        <div className="card4">
+          <strong>Explore listening history for free</strong>
+          <p>
+            Use a public ListenBrainz profile. Spotify saves and private
+            playlists stay separate.
+          </p>
+          <button onClick={() => location.assign("/#listenbrainz")}>
+            Use ListenBrainz
+          </button>
+        </div>
+      )}
+      {info && <p>{info}</p>}
+      {connected && (
+        <>
+          <div className="row4">
+            {Object.entries(labels).map(([k, v]) => (
+              <button
+                key={k}
+                disabled={busy}
+                aria-pressed={kind === k}
+                onClick={() => load(k, v)}
+              >
+                {v}
+              </button>
+            ))}
           </div>
-          {(!stars.length || flat) && (
-            <div
-              style={{
-                position: "absolute",
-                inset: "28% 6% 3%",
-                display: "grid",
-                alignContent: "center",
-                justifyItems: "center",
-                textAlign: "center",
-                overflow: "auto",
+          <div className="row4">
+            <button disabled={busy} onClick={() => load(kind, title, 0, true)}>
+              Refresh Music Data
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  await call("disconnect");
+                  erase();
+                  clear();
+                  location.replace("/");
+                } catch {
+                  fail(messages.network);
+                }
               }}
             >
-              <p role="status" style={{ maxWidth: 480 }}>
-                {busy
-                  ? "Loading Spotify library…"
-                  : err ||
-                    (flat
-                      ? "3D is unavailable. Browse the Spotify links in the panel."
-                      : "No music loaded.")}
-              </p>
-              {!busy && (
-                <div className="row4">
-                  <button
-                    onClick={() => load(kind, labels[kind] || title, 0, true)}
-                  >
-                    Retry
-                  </button>
-                  <button onClick={connect}>Reconnect Spotify</button>
-                </div>
-              )}
-            </div>
-          )}
-          {!!stars.length && !flat && (
-            <div className="legend4">
-              {flat
-                ? "3D unavailable · use the links below"
-                : "Select a planet to open its Spotify link in the panel."}
-            </div>
-          )}
-        </section>
-        <aside className="tools4">
-          <h3>
-            {connected ? "Connected" + (name ? " · " + name : "") : "Spotify"}
-          </h3>
-          {stats && (
-            <p>
-              {stats} · {list.length} unique loaded
-            </p>
-          )}
-          {!busy && (err || !connected || !list.length) && (
-            <div className="card4">
-              <strong>Explore listening history for free</strong>
-              <p>
-                Use a public ListenBrainz profile. Spotify saves and private
-                playlists stay separate.
-              </p>
-              <button onClick={() => location.assign("/#listenbrainz")}>
-                Use ListenBrainz
-              </button>
-            </div>
-          )}
-          {info && <p>{info}</p>}
-          {connected && (
-            <>
-              <div className="row4">
-                {Object.entries(labels).map(([k, v]) => (
-                  <button
-                    key={k}
-                    disabled={busy}
-                    aria-pressed={kind === k}
-                    onClick={() => load(k, v)}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-              <div className="row4">
-                <button
-                  disabled={busy}
-                  onClick={() => load(kind, title, 0, true)}
-                >
-                  Refresh Music Data
-                </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      await call("disconnect");
-                      erase();
-                      clear();
-                      location.replace("/");
-                    } catch {
-                      fail(messages.network);
-                    }
-                  }}
-                >
-                  Disconnect Account
-                </button>
-              </div>
-            </>
-          )}
-          {busy && <p>Loading Spotify…</p>}
-          {err && <p role="alert">{err}</p>}
-          {!connected && !busy && (
-            <button onClick={() => location.assign("/#spotify-open")}>
-              Return to Spotify setup
+              Disconnect Account
             </button>
-          )}
-          {t && (
-            <div className="card4">
-              <strong>{t.title}</strong>
-              <p>{t.artist}</p>
-              <div className="row4">
-                <a href={href(t)} target="_blank" rel="noreferrer">
-                  Open on Spotify ↗
-                </a>
-                {t.type === "playlist" && (
-                  <button disabled={busy} onClick={() => load(t.id, t.title)}>
-                    Explore playlist
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-          <p>
-            Spotify order · no play counts, profiling or cross-service mixing.{" "}
-            <a href="/spotify/privacy">Privacy</a>
-          </p>
-          {list.slice(start, start + 20).map((x, i) => (
-            <div className="entry4" key={x.id}>
-              <button
-                onClick={() => pick(start + i)}
-                aria-pressed={selected === start + i}
-              >
-                {x.title} {x.artist && " · " + x.artist}
-              </button>
-              <a
-                href={href(x)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={"Open " + x.title + " on Spotify"}
-              >
-                ↗
-              </a>
-            </div>
-          ))}
+          </div>
+        </>
+      )}
+      {busy && <p>Loading Spotify…</p>}
+      {err && <p role="alert">{err}</p>}
+      {!connected && !busy && (
+        <button onClick={() => location.assign("/#spotify-open")}>
+          Return to Spotify setup
+        </button>
+      )}
+      {t && (
+        <div className="card4">
+          <strong>{t.title}</strong>
+          <p>{t.artist}</p>
           <div className="row4">
-            {start > 0 && (
-              <button onClick={() => pick(start - 20)}>Previous</button>
-            )}
-            {list.length > start + 20 ? (
-              <button onClick={() => pick(start + 20)}>Next planets</button>
-            ) : (
-              next != null && (
-                <button disabled={busy} onClick={() => load(kind, title, next)}>
-                  Load more
-                </button>
-              )
+            <a href={href(t)} target="_blank" rel="noreferrer">
+              Open on Spotify ↗
+            </a>
+            {t.type === "playlist" && (
+              <button disabled={busy} onClick={() => load(t.id, t.title)}>
+                Explore playlist
+              </button>
             )}
           </div>
-        </aside>
+        </div>
+      )}
+      <p>
+        Spotify order · no play counts, profiling or cross-service mixing.{" "}
+        <a href="/spotify/privacy">Privacy</a>
+      </p>
+      {list.slice(start, start + 20).map((x, i) => (
+        <div className="entry4" key={x.id}>
+          <button
+            onClick={() => {
+              pick(start + i);
+              if (x.type === "track") focus({ collection: kind, id: x.id });
+            }}
+            aria-pressed={selected === start + i}
+          >
+            {x.title} {x.artist && " · " + x.artist}
+          </button>
+          <a
+            href={href(x)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={"Open " + x.title + " on Spotify"}
+          >
+            ↗
+          </a>
+        </div>
+      ))}
+      <div className="row4">
+        {start > 0 && (
+          <button onClick={() => pick(start - 20)}>Previous</button>
+        )}
+        {list.length > start + 20 ? (
+          <button onClick={() => pick(start + 20)}>Next planets</button>
+        ) : (
+          next != null && (
+            <button disabled={busy} onClick={() => load(kind, title, next)}>
+              Load more
+            </button>
+          )
+        )}
       </div>
-    </div>
+    </LibrarySpace>
   );
 }
