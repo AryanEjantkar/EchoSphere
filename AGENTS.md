@@ -35,3 +35,21 @@ The user authorized Phase 4. Stop before Phase 5 until explicit approval. Keep t
 ## Phase 5
 The user authorized historical exploration, local archives and identity cards. Stop before Phase 6 until the user explicitly approves. Keep the historical viewer inside the station, the event replay in Events and all styles scoped to .h5. Never fabricate undated plays, missing days, identity attributes or playback duration. Keep local demo and personal archives isolated. Validate imports before rendering, keep snapshot restore read-only with respect to the library and require confirmation before deleting snapshots. Never export service labels containing account names. Keep original assets and landing baselines unchanged.
 In addition to previous checks, run node verify-phase5.mjs and node bench5.mjs new against the production build on 127.0.0.1 port 3100. Use fresh browser contexts. Use synthetic demo captures only. Report requestAnimationFrame callback rates separately from actual GPU timings.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

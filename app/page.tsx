@@ -34,6 +34,7 @@ export default function Home(){
  let stored:Song[]=[]
  try{stored=JSON.parse(localStorage.echo||'[]');set(stored)}catch{fail('Unable to open saved music.')}
  const hash=location.hash
+ if(hash==='#listenbrainz'){history.replaceState(null,'',location.pathname);open(16)}
  if(hash==='#google'){history.replaceState(null,'',location.pathname);open(2)}
  if(hash.startsWith('#spotify-')){history.replaceState(null,'',location.pathname);open(0);notify(hash==='#spotify-open'?'':hash.slice(9))}
  if(hash==='#identity-error'||hash==='#identity-ready'){
@@ -58,6 +59,17 @@ export default function Home(){
  set(next)
  try{localStorage.echo=JSON.stringify(next)}catch{fail('Browser storage full. Changes are available for this session only.')}
  }
+ async function enter(){
+ const linked=localStorage.getItem('echo.refresh')
+ if(linked?.startsWith('ListenBrainz · ')&&sources.includes(linked)){
+ wait(true)
+ try{
+ const latest=await publicListens(linked.slice('ListenBrainz · '.length))
+ if(latest.length&&latest[0].source===linked&&localStorage.getItem('echo.refresh')===linked)save(merge(rows,latest))
+ }catch{if(!confirm('ListenBrainz refresh failed. Open the last saved universe?'))return}finally{wait(false)}
+ }
+ show('mine')
+ }
  function open(i:number){fail('');notify('');select(i);if(i===16)fetch("/api/identity?action=status",{cache:"no-store"}).then(r=>r.json()).then(d=>ready(d.ready===true)).catch(()=>ready(false));dialog.current?.showModal()}
  function close(){dialog.current?.close();select(-1)}
  function toggle(){
@@ -75,6 +87,10 @@ export default function Home(){
  if(active===21)incoming=song(Object.fromEntries(data),source)
  else if(active===16){
  incoming=await publicListens(String(data.get('user')))
+ if(!incoming.length)throw Error('No dated listens yet. Check your ListenBrainz profile after playing music and try again.')
+ const linked=incoming[0].source
+ if(data.has('sync'))localStorage.setItem('echo.refresh',linked)
+ else if(localStorage.getItem('echo.refresh')===linked)localStorage.removeItem('echo.refresh')
  }else for(const file of data.getAll('file') as File[]){
  if(active===17){
  const {parseBlob}=await import('music-metadata')
@@ -98,7 +114,7 @@ export default function Home(){
  {!list.length&&<p>No platforms found</p>}
  {!q&&<button className="more" onClick={()=>expand(!more)}>{more?'Show fewer':'More Music Platforms'} <ChevronDown size={17} style={{transform:more?'rotate(180deg)':''}}/></button>}
  </section>
- {sources.length>0&&<div className="profiles">{sources.map(s=><button className="pill" key={s} aria-label={'Remove '+s} onClick={()=>{if(confirm('Disconnect and remove saved music from '+s+'?'))save(rows.filter(r=>r.source!==s))}}>{s}<X size={14}/></button>)}<button className="primary" onClick={()=>show('mine')}>Create {sources.length>1?'combined ':''}universe <ArrowRight size={18}/></button></div>}
+ {sources.length>0&&<div className="profiles">{sources.map(s=><button className="pill" key={s} disabled={busy} aria-label={'Remove '+s} onClick={()=>{if(confirm('Disconnect and remove saved music from '+s+'?')){if(localStorage.getItem('echo.refresh')===s)localStorage.removeItem('echo.refresh');save(rows.filter(r=>r.source!==s))}}}>{s}<X size={14}/></button>)}<button className="primary" disabled={busy} onClick={enter}>Create {sources.length>1?'combined ':''}universe <ArrowRight size={18}/></button></div>}
  {active<0&&error&&<p>{error}</p>}
  <button className="local" onClick={()=>open(17)}><Library size={18}/> Import local music <ChevronRight size={15}/></button>
  </main>}
@@ -106,16 +122,20 @@ export default function Home(){
  {active>=0&&<form key={active} onSubmit={e=>{e.preventDefault();add(e.currentTarget)}}>
  <button className="dismiss" type="button" disabled={busy} onClick={close}><X/></button>
  <Icon name={p[active]}/><h2>{p[active]}</h2><small>{status(active)}</small>
- {active===0&&<Account notice={notice}/>}
+ {active===0&&<Account notice={notice} free={()=>open(16)}/>}
  {active===2&&<>
  <small>Read liked videos, private playlists and channel details in local memory for up to 24 hours. Activity requires separate consent.</small>
  <button className="primary" type="button" onClick={()=>{const form=document.createElement('form');form.method='post';form.action='/api/auth/google/start';document.body.appendChild(form);form.submit();form.remove()}}>Connect Google Account</button>
  <a className="pill" href="/youtube">Open YouTube library &amp; activity</a>
  <small>By connecting you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms</a>. See <a href="https://policies.google.com/privacy">Google Privacy</a>. Disconnect in the library to clear access.</small>
  </>}
- {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Load up to 100 recent public listens. Looking up a username does not verify ownership.</p>
+ {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Free listening history · no file required</p>
+ <p>ListenBrainz publishes your listening history. If you are comfortable with that, sign in there with MusicBrainz and enable Spotify submissions. Play a few songs, then enter your ListenBrainz username here.</p>
+ <a className="pill" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer">Set up ListenBrainz ↗</a>
+ <small>Loads up to 100 recent public listens from all connected services. No private Spotify library access. Loading a profile does not verify ownership.</small>
  {authReady?<><button type="button" className="pill" disabled={busy} onClick={()=>{const form=document.createElement('form');form.action='/api/identity?action=start';form.method='POST';document.body.append(form);form.submit()}}>Verify with MusicBrainz</button><small>One-time identity check. EchoSphere immediately requests token revocation. Sign in again to update a verified snapshot.</small></>:<small>Optional MusicBrainz sign-in is not configured. Public profiles work without signing in.</small>}
- <input name="user" required placeholder="ListenBrainz username"/></>:<>
+ <input name="user" required placeholder="ListenBrainz username" defaultValue={sources.find(s=>s.startsWith('ListenBrainz · ')&&!s.includes('Signed in · '))?.slice('ListenBrainz · '.length)||''}/>
+ <label style={{display:'flex',alignItems:'center',gap:8}}><input style={{width:18,height:18}} type="checkbox" name="sync"/>Refresh this profile when I open my universe</label></>:<>
  <p>{active===17?'Select audio files to read tags on this device.':active===20?'Use #EXTINF labels or Artist - Title filenames.':((hints[active]|| (active<17?'No direct connection. Use a compatible file you own. ':''))+'JSON and CSV need artist and title. Optional fields include timestamp, genre, album and ISRC.')}</p>
  {active<16&&<input name="label" maxLength={48} placeholder="Account label (optional)"/>}
  <input name="file" required multiple type="file" accept={active===17?'audio/*':active===18?'.json':active===19?'.csv':active===20?'.m3u,.m3u8':'.json,.csv,.m3u,.m3u8'}/>

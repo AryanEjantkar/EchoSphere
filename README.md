@@ -14,3 +14,8 @@ Use Node 24, npm ci, npm run build, then npm start -- --hostname 127.0.0.1 --por
 5. Refresh Music Data reloads the current collection. Disconnect Account clears the local session. Reconnect from the Spotify dialog. See [privacy](PRIVACY.md), [API limits](API.md) and [tests](TESTING.md).
 
 Live Spotify content stays out of the multi-source engine, statistics, exports, discovery, games and Rewind. Spotify does not endorse this project. Local, independently provided files remain available as a separate optional workflow.
+
+## Optional free listening history
+From Spotify choose Free listening history via ListenBrainz or Use ListenBrainz. This is a separate public profile workflow. Read [ListenBrainz terms](https://listenbrainz.org/terms-of-service/) before enabling public submissions. Set up Spotify submission on [ListenBrainz](https://listenbrainz.org/add-data/) yourself. The service owns authorization. Never give EchoSphere a password or ListenBrainz token. No Spotify API library, private playlist or complete historical archive is implied.
+
+Enter your ListenBrainz username and select Load public profile. Check Refresh this profile when I open my universe to update one profile on Create universe. EchoSphere merges the latest 100 observations using existing deduplication. Longer gaps can miss listens. To disable refresh, reload the same profile with the checkbox clear or remove that source. Removing data here does not remove ListenBrainz submissions. Manage those on ListenBrainz.

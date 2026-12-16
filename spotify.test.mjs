@@ -119,10 +119,11 @@ test("Offline Spotify HTTP fixtures · PKCE, pagination, duplicate, refresh rota
   );
   assert.equal((await status(auth.c)).connected, false);
   assert.deepEqual(await (await req("library?kind=profile", c)).json(), {
+    upstream: 200,
     name: "Fixture",
   });
   const data = await (await req("library", c)).json();
-  assert.equal(data.items.length, 1);
+  assert.equal(data.received, 2); assert.equal(data.upstream, 200); assert.equal(data.items.length, 1);
   assert.equal(data.next, 2);
   assert.equal(data.items[0].time, 0);
   assert.ok(data.items[0].saved);

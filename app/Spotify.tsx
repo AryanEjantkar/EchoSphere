@@ -14,6 +14,10 @@ const messages = {
   origin: "Open EchoSphere at http://127.0.0.1:3100.",
   state:
     "The login link expired or could not be verified. Connect again in this browser.",
+  noCookie:
+    "No Spotify session cookie arrived. Connect in this tab and allow cookies on 127.0.0.1.",
+  lost: "The local server no longer has this session. Reconnect after a server restart.",
+  pending: "Spotify sign-in has not finished in this tab. Connect again.",
   expired: "Session expired or authorization revoked. Please connect again.",
   cancelled: "Spotify authorization was cancelled.",
   rejected:
@@ -37,7 +41,8 @@ async function call(path: string) {
   if (!r.ok)
     throw Object.assign(
       new Error(
-        message(d.error) +
+        (d.upstream ? "Spotify HTTP " + d.upstream + " · " : "") +
+          message(d.error) +
           (d.seconds ? " Retry after " + d.seconds + " seconds." : ""),
       ),
       { code: d.error },
@@ -56,7 +61,13 @@ function clear() {
     localStorage.setItem("echo.spotify.logout", String(Date.now()));
   } catch {}
 }
-export function Account({ notice }: { notice: string }) {
+export function Account({
+  notice,
+  free,
+}: {
+  notice: string;
+  free: () => void;
+}) {
   const [status, set] = useState<any>(),
     [error, fail] = useState("");
   useEffect(() => {
@@ -138,6 +149,9 @@ export function Account({ notice }: { notice: string }) {
           Privacy and removal
         </a>
       </small>
+      <button type="button" className="pill" onClick={free}>
+        Free listening history via ListenBrainz
+      </button>
       <strong>Optional local file import</strong>
     </div>
   );
@@ -159,6 +173,7 @@ export default function Library() {
     [busy, wait] = useState(true),
     [connected, mark] = useState(false),
     [flat, fallback] = useState(false),
+    [stats, report] = useState(""),
     [info, note] = useState("");
   const seq = useRef(0),
     expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -168,7 +183,8 @@ export default function Library() {
     mark(false);
     more(null);
     display("");
-    rename("");
+    rename("Spotify library");
+    report("");
     note("");
     wait(false);
     clearTimeout(expiry.current);
@@ -179,6 +195,7 @@ export default function Library() {
     fail("");
     choose(k);
     rename(label);
+    report("");
     more(null);
     if (!offset) {
       set([]);
@@ -190,7 +207,7 @@ export default function Library() {
         if (seq.current !== n) return;
         if (!status.connected) {
           erase();
-          fail(message(status.error || "expired"));
+          fail(message(status.error || status.reason || "expired"));
           return;
         }
         mark(true);
@@ -222,7 +239,18 @@ export default function Library() {
           [...(offset ? old : []), ...page.items].map((t) => [t.id, t]),
         ).values(),
       ]);
+      report(
+        "Spotify HTTP " +
+          page.upstream +
+          " · " +
+          page.received +
+          " received · " +
+          page.items.length +
+          " usable on page" +
+          (page.total == null ? "" : " · " + page.total + " total"),
+      );
       more(page.next);
+      if (offset && page.items.length) pick(list.length);
       if (!page.items.length && !offset)
         fail(
           page.empty
@@ -262,15 +290,13 @@ export default function Library() {
   const start = Math.floor(selected / 20) * 20;
   const stars = useMemo(
     () =>
-      list
-        .slice(start, start + 20)
-        .map((t) => ({
-          ...t,
-          kind: "song" as const,
-          score: 0,
-          origin: "Spotify",
-          reason: "Library entry",
-        })),
+      list.slice(start, start + 20).map((t) => ({
+        ...t,
+        kind: "song" as const,
+        score: 0,
+        origin: "Spotify",
+        reason: "Library entry",
+      })),
     [list, start],
   );
   const t = list[selected];
@@ -299,16 +325,67 @@ export default function Library() {
             <small>SPOTIFY · LIBRARY ONLY</small>
             <h2>{title}</h2>
           </div>
-          <div className="legend4">
-            {flat
-              ? "3D unavailable · use the links below"
-              : "Select a planet to open its Spotify link in the panel."}
-          </div>
+          {(!stars.length || flat) && (
+            <div
+              style={{
+                position: "absolute",
+                inset: "28% 6% 3%",
+                display: "grid",
+                alignContent: "center",
+                justifyItems: "center",
+                textAlign: "center",
+                overflow: "auto",
+              }}
+            >
+              <p role="status" style={{ maxWidth: 480 }}>
+                {busy
+                  ? "Loading Spotify library…"
+                  : err ||
+                    (flat
+                      ? "3D is unavailable. Browse the Spotify links in the panel."
+                      : "No music loaded.")}
+              </p>
+              {!busy && (
+                <div className="row4">
+                  <button
+                    onClick={() => load(kind, labels[kind] || title, 0, true)}
+                  >
+                    Retry
+                  </button>
+                  <button onClick={connect}>Reconnect Spotify</button>
+                </div>
+              )}
+            </div>
+          )}
+          {!!stars.length && !flat && (
+            <div className="legend4">
+              {flat
+                ? "3D unavailable · use the links below"
+                : "Select a planet to open its Spotify link in the panel."}
+            </div>
+          )}
         </section>
         <aside className="tools4">
           <h3>
             {connected ? "Connected" + (name ? " · " + name : "") : "Spotify"}
           </h3>
+          {stats && (
+            <p>
+              {stats} · {list.length} unique loaded
+            </p>
+          )}
+          {!busy && (err || !connected || !list.length) && (
+            <div className="card4">
+              <strong>Explore listening history for free</strong>
+              <p>
+                Use a public ListenBrainz profile. Spotify saves and private
+                playlists stay separate.
+              </p>
+              <button onClick={() => location.assign("/#listenbrainz")}>
+                Use ListenBrainz
+              </button>
+            </div>
+          )}
           {info && <p>{info}</p>}
           {connected && (
             <>

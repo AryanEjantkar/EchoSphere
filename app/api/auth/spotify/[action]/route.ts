@@ -38,12 +38,23 @@ type Session = {
   name?: string;
   renew?: Promise<void>;
 };
-const records = new Map<string, Pending | Session>();
-let retry = 0;
+// Next dev can reload route modules between the callback and the viewer.
+// Preserve only process-local state. Never persist tokens to disk.
+type Store = {
+  records: Map<string, Pending | Session>;
+  retry: number;
+  timer?: NodeJS.Timeout;
+};
+const runtime = process as NodeJS.Process & { echoSpotifyStore?: Store };
+const store: Store = (runtime.echoSpotifyStore ??= {
+  records: new Map(),
+  retry: 0,
+});
+const records = store.records;
 function purge() {
   for (const [k, v] of records) if (v.until <= Date.now()) records.delete(k);
 }
-setInterval(purge, 60000).unref();
+store.timer ??= setInterval(purge, 60000).unref();
 class Issue extends Error {
   code: string;
   status: number;
@@ -66,8 +77,12 @@ function config() {
           : "",
   };
 }
-async function remote(url: string, options: RequestInit) {
-  if (retry > Date.now()) throw new Issue("limited", 429);
+async function remote(
+  url: string,
+  options: RequestInit,
+  report?: (status: number) => void,
+) {
+  if (store.retry > Date.now()) throw new Issue("limited", 429);
   try {
     const response = await fetch(url, {
       ...options,
@@ -75,10 +90,11 @@ async function remote(url: string, options: RequestInit) {
       redirect: "error",
       cache: "no-store",
     });
+    report?.(response.status);
     if (response.status === 429) {
       const value = response.headers.get("Retry-After");
-      retry = Math.max(
-        retry,
+      store.retry = Math.max(
+        store.retry,
         Date.now() + 1000,
         value && /^\d+$/.test(value)
           ? Date.now() + 1000 * Number(value)
@@ -125,7 +141,12 @@ async function tokens(fields: Record<string, string>, old?: Session) {
     expires: Date.now() + Number(d.expires_in) * 1000,
   };
 }
-async function api(id: string, s: Session, path: string) {
+async function api(
+  id: string,
+  s: Session,
+  path: string,
+  report: (status: number) => void,
+) {
   function live() {
     if (records.get(id) !== s || s.until <= Date.now())
       throw new Issue("expired", 401);
@@ -149,9 +170,13 @@ async function api(id: string, s: Session, path: string) {
   if (s.expires < Date.now() + 30000) await renew();
   async function get() {
     live();
-    const d = await remote("https://api.spotify.com/v1/" + path, {
-      headers: { Authorization: "Bearer " + s.access },
-    });
+    const d = await remote(
+      "https://api.spotify.com/v1/" + path,
+      {
+        headers: { Authorization: "Bearer " + s.access },
+      },
+      report,
+    );
     live();
     return d;
   }
@@ -250,6 +275,13 @@ async function handle(req: Request) {
   if (action === "status")
     return json({
       connected: !!session,
+      reason: session
+        ? undefined
+        : !id
+          ? "noCookie"
+          : !record
+            ? "lost"
+            : "pending",
       name: session?.name || "",
       error,
       until: session?.until,
@@ -320,12 +352,16 @@ async function handle(req: Request) {
     offset = Number(q.get("offset") || 0);
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000)
     return json({ error: "invalid" }, 400);
+  let upstream: number | undefined;
+  const report = (n: number) => {
+    upstream = n;
+  };
   try {
     if (kind === "profile") {
-      const profile = await api(id, session, "me");
+      const profile = await api(id, session, "me", report);
       session.name =
         typeof profile?.display_name === "string" ? profile.display_name : "";
-      return json({ name: session.name });
+      return json({ name: session.name, upstream });
     }
     const path = ["albums", "playlists", "tracks"].includes(kind)
       ? "me/" + kind
@@ -333,14 +369,24 @@ async function handle(req: Request) {
         ? "playlists/" + kind + "/items"
         : "";
     if (!path) return json({ error: "invalid" }, 400);
-    const d = await api(id, session, path + "?limit=50&offset=" + offset);
-    return json(page(d, kind, offset));
+    const d = await api(
+      id,
+      session,
+      path + "?limit=50&offset=" + offset,
+      report,
+    );
+    return json({
+      ...page(d, kind, offset),
+      upstream,
+      total: Number.isSafeInteger(d.total) ? d.total : null,
+      received: d.items.length,
+    });
   } catch (e) {
     const err = e instanceof Issue ? e : new Issue("network", 503);
     if (err.status === 401) records.delete(id);
-    const seconds = Math.ceil((retry - Date.now()) / 1000);
+    const seconds = Math.ceil((store.retry - Date.now()) / 1000);
     return json(
-      { error: err.code, seconds: Math.max(0, seconds) },
+      { upstream, error: err.code, seconds: Math.max(0, seconds) },
       err.status,
       err.status === 429 ? { "Retry-After": String(seconds) } : {},
     );
