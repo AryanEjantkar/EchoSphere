@@ -17,6 +17,7 @@ const hints:Record<number,string>={
  15:'Import a personal Last.fm recenttracks JSON or compatible CSV. No live Last.fm API access. '
 }
 function status(i:number){
+ if(i===2)return 'YouTube · Read only or optional file import'
  if(i===0)return 'Spotify account · Read only'
  if(i===16)return 'Live public profile · ListenBrainz'
  if(i===18||i===19)return 'Local listening-history import'
@@ -33,6 +34,7 @@ export default function Home(){
  let stored:Song[]=[]
  try{stored=JSON.parse(localStorage.echo||'[]');set(stored)}catch{fail('Unable to open saved music.')}
  const hash=location.hash
+ if(hash==='#google'){history.replaceState(null,'',location.pathname);open(2)}
  if(hash.startsWith('#spotify-')){history.replaceState(null,'',location.pathname);open(0);notify(hash==='#spotify-open'?'':hash.slice(9))}
  if(hash==='#identity-error'||hash==='#identity-ready'){
  history.replaceState(null,'',location.pathname)
@@ -105,6 +107,12 @@ export default function Home(){
  <button className="dismiss" type="button" disabled={busy} onClick={close}><X/></button>
  <Icon name={p[active]}/><h2>{p[active]}</h2><small>{status(active)}</small>
  {active===0&&<Account notice={notice}/>}
+ {active===2&&<>
+ <small>Read liked videos, private playlists and channel details in local memory for up to 24 hours. Activity requires separate consent.</small>
+ <button className="primary" type="button" onClick={()=>{const form=document.createElement('form');form.method='post';form.action='/api/auth/google/start';document.body.appendChild(form);form.submit();form.remove()}}>Connect Google Account</button>
+ <a className="pill" href="/youtube">Open YouTube library &amp; activity</a>
+ <small>By connecting you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms</a>. See <a href="https://policies.google.com/privacy">Google Privacy</a>. Disconnect in the library to clear access.</small>
+ </>}
  {active===21?<><input name="artist" required placeholder="Artist"/><input name="title" required placeholder="Track title"/><input name="album" placeholder="Album (optional)"/><input name="genre" placeholder="Genre (optional)"/></>:active===16?<><p>Load up to 100 recent public listens. Looking up a username does not verify ownership.</p>
  {authReady?<><button type="button" className="pill" disabled={busy} onClick={()=>{const form=document.createElement('form');form.action='/api/identity?action=start';form.method='POST';document.body.append(form);form.submit()}}>Verify with MusicBrainz</button><small>One-time identity check. EchoSphere immediately requests token revocation. Sign in again to update a verified snapshot.</small></>:<small>Optional MusicBrainz sign-in is not configured. Public profiles work without signing in.</small>}
  <input name="user" required placeholder="ListenBrainz username"/></>:<>
