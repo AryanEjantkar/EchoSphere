@@ -212,3 +212,44 @@ body:has(.voyage) {
     min-width: 30px;
   }
 }
+
+.cosmic .labels .songTag small {
+  display: none;
+  color: #bfe9ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cosmic .labels :is(.nearTag, .focusTag, .songTag:hover) {
+  z-index: 3;
+  background: #060e24c9;
+  border: 1px solid #94ddff70;
+  max-width: min(65vw, 420px);
+  box-shadow: 0 0 24px #61bbff30;
+  font-size: clamp(12px, 1.2vw, 17px);
+  padding: 6px 14px;
+  text-overflow: ellipsis;
+}
+.cosmic .labels :is(.nearTag, .focusTag, .songTag:hover) small {
+  display: block;
+}
+
+.voyage .caption details {
+  pointer-events: auto;
+  max-width: min(90vw, 360px);
+  padding: 6px;
+  background: #071329ce;
+  border-radius: 12px;
+}
+.voyage .caption summary {
+  cursor: pointer;
+}
+.voyage .caption details input {
+  max-width: 100%;
+}
+.cosmic .labels .songTag:not([hidden]) {
+  display: block;
+}
+.cosmic .labels .nearTag,
+.cosmic .labels .songTag:hover {
+  z-index: 5;
+}

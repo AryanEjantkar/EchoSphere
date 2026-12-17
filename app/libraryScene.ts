@@ -8,8 +8,18 @@ export type Annotation = {
   album?: string;
   date?: string;
   mbid?: string;
+  remixes?: string[];
 };
+// Punctuation is a review hint only. It never produces credits.
+export function candidate(title: string) {
+  return (
+    /\b(?:feat(?:uring)?|ft)\.?\s+\S/i.test(title) ||
+    /\S\s+(?:&|x|and|×)\s+\S/i.test(title.split(/\s+[-–—]\s+/)[0])
+  );
+}
 export type Entry = {
+  artwork?: string;
+  aliases?: string[];
   annotation?: Annotation;
   original?: string;
   topic?: boolean;
@@ -46,29 +56,26 @@ export function buildScene(
         ? c.name
         : note?.genre || e.genre || "Unclassified";
       if (!bins.has(name)) bins.set(name, []);
-      const credits = note?.artists.length ? note.artists : [undefined];
+      const primary = note?.artists.filter((a) => a.role !== "Remixer");
+      const credits = primary?.length ? primary : [undefined];
       for (const credit of credits)
-        bins
-          .get(name)!
-          .push({
-            ...e,
-            annotation: note,
-            original: e.title,
-            title: note?.title || e.title,
-            album: note?.album || e.album,
-            genre: note?.genre || e.genre,
-            artist: credit?.name || e.artist,
-            system: credit
-              ? credit.id || "local:" + norm(credit.name)
-              : e.system,
-            credit: credit
-              ? credit.role +
-                " · " +
-                (credit.id ? "MusicBrainz" : "Manual") +
-                " · " +
-                e.credit
-              : e.credit,
-          });
+        bins.get(name)!.push({
+          ...e,
+          annotation: note,
+          original: e.title,
+          title: note?.title || e.title,
+          album: note?.album || e.album,
+          genre: note?.genre || e.genre,
+          artist: credit?.name || e.artist,
+          system: credit ? credit.id || "local:" + norm(credit.name) : e.system,
+          credit: credit
+            ? credit.role +
+              " · " +
+              (credit.id ? "MusicBrainz" : "Manual") +
+              " · " +
+              e.credit
+            : e.credit,
+        });
     }
     for (const [name, items] of bins) {
       const g = {
@@ -100,9 +107,18 @@ export function buildScene(
             },
           ])[0],
       );
+      const seen = new Map<string, Entry>();
       grouped.forEach((track, i) => {
         const entry = items[i],
           key = entry.system || norm(entry.artist);
+        const identity = JSON.stringify([key, track.uid]);
+        const prior = seen.get(identity);
+        if (prior) {
+          prior.aliases!.push(entry.id);
+          return;
+        }
+        entry.aliases = [entry.id];
+        seen.set(identity, entry);
         if (!g.artists.has(key)) g.artists.set(key, []);
         g.artists.get(key)!.push(tracks.length);
         g.ids.push(tracks.length);
@@ -119,7 +135,7 @@ export function buildScene(
     const shared = new Map<string, number[]>();
     for (const i of g.ids) {
       if (!entries[i]?.annotation?.artists.length) continue;
-      const id = entries[i].id;
+      const id = tracks[i].uid;
       if (!shared.has(id)) shared.set(id, []);
       shared.get(id)!.push(i);
     }
@@ -134,5 +150,21 @@ export function buildScene(
         }
       }
   }
-  return { galaxies, tracks, entries, links };
+  const moons = new Map<number, number[]>();
+  for (const g of galaxies) {
+    const byId = new Map<string, number>();
+    for (const i of g.ids) {
+      const id = entries[i]?.annotation?.mbid;
+      if (id) byId.set(id, i);
+    }
+    for (const [id, i] of byId) {
+      const ids = (entries[i].annotation?.remixes ?? []).flatMap((x) =>
+        x !== id && byId.has(x) ? [byId.get(x)!] : [],
+      );
+      if (ids.length)
+        for (const j of g.ids)
+          if (entries[j].annotation?.mbid === id) moons.set(j, ids);
+    }
+  }
+  return { galaxies, tracks, entries, links, moons };
 }

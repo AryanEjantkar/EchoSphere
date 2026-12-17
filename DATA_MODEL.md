@@ -75,3 +75,6 @@ Rendering retains the top four or six genre disks, up to 16 or 34 artist stars a
 
 ## Phase 6.1
 Library systems group by source channel ID or explicit credit ID. Topic labels are tentative. Unknown uploaders do not become verified artists. Display instances reference a provider-scoped video ID or a user-confirmed MBID. Credits expand a recording into systems without multiplying unique IDs. The Home Earth and Sun reference existing entries. Neither enters recording counts. Orbit previews deduplicate by UID and require a matching system. Calendar windows use only dated local events after existing source deduplication. Song and artist maxima are evaluated independently.
+
+## Phase 6.2
+A display slot is unique by galaxy, system ID and provider-scoped canonical recording ID. Entry.aliases holds original source references for confirmed duplicate editions. Search and navigation use aliases. Display slots across systems and playlists do not increase the unique ID count. Uncertain editions retain separate provider IDs. Group links by unordered system pair and shared recording UID. Four portals can be shown nearby at a time. The searchable station directory covers all pairs. Candidate titles are unverified and never create links. Provider images are display-only. Local session File references are keyed by track UID and remain outside exports and stored histories.

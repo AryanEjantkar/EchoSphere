@@ -177,6 +177,7 @@ async function api(
 type Item = {
   id: string;
   snippet: {
+    thumbnails?: Record<string, { url: string }>;
     channelId: string;
     channelTitle: string;
     title: string;
@@ -189,6 +190,9 @@ function video({ id, snippet: s }: Item): Video {
   return {
     id,
     title: s.title,
+    artwork: [s.thumbnails?.medium, s.thumbnails?.default].find((x) =>
+      x?.url?.startsWith("https://i.ytimg.com/"),
+    )?.url,
     channel: s.channelTitle,
     channelId: s.channelId,
     categoryId: s.categoryId,

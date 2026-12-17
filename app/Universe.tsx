@@ -144,7 +144,13 @@ export default function Universe({
     g = galaxies.find((g) => g.ids.includes(view.index));
   const ids = g?.artists.get(norm(track?.artist || "")) || [];
   const data = useMemo(() => atlas(tracks, playlist), [tracks, playlist]);
+  const [covers, setCovers] = useState(new Map<string, File>());
+  const [surface, setSurface] = useState<"Hybrid" | "Artwork" | "Realistic">(
+    "Hybrid",
+  );
   const mission = {
+    covers,
+    surface,
     ...settings,
     data,
     change,
@@ -532,6 +538,39 @@ export default function Universe({
               {planet && (
                 <>
                   <p>{[...track.albums.values()].join(", ")}</p>
+                  <details>
+                    <summary>Planet surface · {surface}</summary>
+                    <select
+                      aria-label="Planet surface"
+                      value={surface}
+                      onChange={(e) =>
+                        setSurface(e.target.value as typeof surface)
+                      }
+                    >
+                      {["Hybrid", "Artwork", "Realistic"].map((x) => (
+                        <option key={x} value={x}>
+                          {x} Planets
+                        </option>
+                      ))}
+                    </select>
+                    <label>
+                      Session cover · only artwork you may modify (up to 4 MB)
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-label="Session cover"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (
+                            f &&
+                            f.size <= 4194304 &&
+                            /^image\/(jpeg|png|webp)$/.test(f.type)
+                          )
+                            setCovers(new Map(covers).set(track.uid, f));
+                        }}
+                      />
+                    </label>
+                  </details>
                   <button
                     className="primary"
                     onClick={() =>

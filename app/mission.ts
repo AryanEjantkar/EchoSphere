@@ -12,6 +12,9 @@ export type Settings = {
 export const initial: Settings = { panel: "", list: "", speed: 8, free: false };
 export type Mission = Settings & {
   scopedLinks?: boolean;
+  surface?: "Hybrid" | "Artwork" | "Realistic";
+  covers?: Map<string, File>;
+  inspect?: (to: number) => void;
   data: Atlas;
   open: (name: string) => void;
   jump: (v: View) => void;

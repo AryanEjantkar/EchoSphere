@@ -102,6 +102,15 @@ async function lookup(id: string, artist: boolean): Promise<Result> {
           item.relations
             ?.filter((r: any) => r.type === "remixer" && r.artist?.id)
             .map((r: any) => ({ id: r.artist.id, name: r.artist.name })) ?? [],
+        remixes:
+          item.relations
+            ?.filter(
+              (r: any) =>
+                r.type === "remix" &&
+                r.direction === "backward" &&
+                r.recording?.id,
+            )
+            .map((r: any) => r.recording.id) ?? [],
         relationshipCount: item.relations?.length || 0,
       },
     };

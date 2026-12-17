@@ -338,28 +338,31 @@ export function extras(
         ? (active.object.parent?.userData.tracks?.[0] ?? v.index)
         : tracks.findIndex((s) => norm(s.artist) === norm(t.artist));
       const links = m.data.links.get(index) || [];
-      links.slice(0, 4).forEach((link, j) => {
-        const portal = new T.Group();
-        detail.add(portal);
-        portal.position.set((j % 2 ? 1 : -1) * 2.18, j > 1 ? -1.1 : 1.1, 0.6);
-        for (let i = 0; i < 9; i++) {
-          const band = mesh(
-            portal,
-            new T.TorusGeometry(0.41 - i * 0.032, 0.016, 5, 42),
-            i % 2 ? "#24fafe" : "#c284ff",
-            1 - i * 0.07,
-          );
-          band.position.z = -i * 0.07;
-          band.position.x = 0.07 * Math.cos(i * 0.67);
-          band.rotation.y = 0.26;
-        }
-        portal.add(glow("#792aff", 1.7, halo, 0.84));
-        portal.userData.portal = true;
-        actions.set(portal, () => {
-          m.jump({ level: "system", index: link.to });
-          m.change({ portal: Date.now() });
+      [...new Map(links.map((l) => [l.to, l])).values()]
+        .slice(0, 4)
+        .forEach((link, j) => {
+          const portal = new T.Group();
+          detail.add(portal);
+          portal.position.set((j % 2 ? 1 : -1) * 2.18, j > 1 ? -1.1 : 1.1, 0.6);
+          for (let i = 0; i < 9; i++) {
+            const band = mesh(
+              portal,
+              new T.TorusGeometry(0.41 - i * 0.032, 0.016, 5, 42),
+              i % 2 ? "#24fafe" : "#c284ff",
+              1 - i * 0.07,
+            );
+            band.position.z = -i * 0.07;
+            band.position.x = 0.07 * Math.cos(i * 0.67);
+            band.rotation.y = 0.26;
+          }
+          portal.add(glow("#792aff", 1.7, halo, 0.84));
+          portal.userData.portal = true;
+          actions.set(portal, () => {
+            if (m.inspect) return m.inspect(link.to);
+            m.jump({ level: "system", index: link.to });
+            m.change({ portal: Date.now() });
+          });
         });
-      });
     }
     const ev = m.event?.type;
     if (!ev) return;
@@ -466,7 +469,10 @@ export function extras(
     active.object.getWorldPosition(pos).divideScalar(root.scale.x);
     detail.position.copy(pos);
     for (const obj of detail.children) {
-      if (obj.userData.portal) obj.rotation.z = clock * 1.6;
+      if (obj.userData.portal) {
+        obj.rotation.z = clock * 1.6;
+        obj.visible = camera.position.distanceTo(detail.position) < 18;
+      }
       const n = obj.userData.orbit;
       if (n) {
         const angle = clock * (n < 0 ? -0.86 : 0.53) + n * 2.4;

@@ -323,3 +323,60 @@
 .librarySpace .systemIndex h3 {
   margin-bottom: 5px;
 }
+
+.librarySpace .libInfo .coverLink,
+.librarySpace .libDrawer .coverLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  max-width: 100%;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  justify-content: start;
+  color: #dcf4ff;
+}
+.librarySpace .coverLink img {
+  width: 100px;
+  height: auto;
+  border-radius: 4px;
+}
+.librarySpace .libInfo .returnSystem {
+  border: 0;
+  padding: 0;
+  color: #ade4ff;
+  background: none;
+  font-size: 13px;
+}
+.librarySpace .libDrawer:has(.command) {
+  border-color: #69dfff61;
+  background:
+    radial-gradient(ellipse at 100% 0%, #134565e6, transparent 60%),
+    linear-gradient(155deg, #091a33ed, #080821f7);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 28px #6ebfff18,
+    0 16px 70px #0009;
+}
+.librarySpace .command h3 {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: #9be9ff;
+  padding-top: 16px;
+  border-top: 1px solid #83eaff35;
+}
+.librarySpace .command .holo {
+  box-shadow: inset 0 0 34px #24beff40;
+  transform: perspective(600px) rotateX(16deg);
+}
+.librarySpace .command .holo:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, #96eaff0d 0 1px, transparent 1px 4px),
+    conic-gradient(from 30deg, transparent 78%, #42efff33, transparent);
+  pointer-events: none;
+}

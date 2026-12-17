@@ -31,6 +31,7 @@ export default function Credits({
       const release = d.releases?.length === 1 ? d.releases[0] : undefined;
       set({
         mbid: d.id,
+        remixes: d.remixes,
         title: d.title,
         artists,
         genre: d.genres?.length === 1 ? d.genres[0] : undefined,
@@ -51,7 +52,7 @@ export default function Credits({
       <small>
         Private session notes only. YouTube supplies a video title and uploader.
         Artist identity and collaboration are unavailable without separate
-        evidence. No title parsing.
+        evidence. Title hints are unverified. Remixer roles remain separate.
       </small>
       <h4>MusicBrainz recording</h4>
       <p>

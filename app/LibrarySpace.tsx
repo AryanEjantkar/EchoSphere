@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Search, Library, Rocket, ChevronLeft, X, House } from "lucide-react";
-import { buildScene, type Collection } from "./libraryScene";
+import { candidate, buildScene, type Collection } from "./libraryScene";
 import { atlas } from "./atlas";
 import { initial } from "./mission";
 import { type View, type Quality } from "./cosmos";
@@ -61,7 +61,7 @@ export default function LibrarySpace({
   coverage?: ReactNode;
 }) {
   const [notes, annotate] = useState<Record<string, Annotation>>({});
-  const { tracks, entries, galaxies, links } = useMemo(
+  const { tracks, entries, galaxies, links, moons } = useMemo(
     () => buildScene(provider, collections, notes),
     [provider, collections, notes],
   );
@@ -110,11 +110,12 @@ export default function LibrarySpace({
   const data = useMemo(
     () => ({
       ...atlas([], []),
+      moons,
       links: portals
         ? links
         : new Map<number, { to: number; song: number }[]>(),
     }),
-    [links, portals],
+    [links, portals, moons],
   );
   const g =
     focus?.level === "home"
@@ -122,14 +123,16 @@ export default function LibrarySpace({
       : galaxies.find(
           (x) =>
             x.collection === focus?.collection &&
-            (!focus.id || x.ids.some((i) => entries[i]?.id === focus.id)),
+            (!focus.id ||
+              x.ids.some((i) => entries[i]?.aliases?.includes(focus.id!))),
         );
   const index =
     g?.ids.find(
       (i) =>
-        entries[i]?.id === focus?.id && entries[i]?.system === focus?.system,
+        entries[i]?.aliases?.includes(focus?.id || "") &&
+        entries[i]?.system === focus?.system,
     ) ??
-    g?.ids.find((i) => entries[i]?.id === focus?.id) ??
+    g?.ids.find((i) => entries[i]?.aliases?.includes(focus?.id || "")) ??
     g?.ids[0] ??
     0;
   const item = entries[index],
@@ -201,7 +204,18 @@ export default function LibrarySpace({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  const [surface, setSurface] = useState<"Hybrid" | "Artwork" | "Realistic">(
+    "Hybrid",
+  );
+  const [filter, query] = useState("");
+  const [destination, inspect] = useState<number>();
   const mission = {
+    surface,
+    inspect: (to: number) => {
+      inspect(to);
+      query("");
+      show("Portal");
+    },
     ...initial,
     free,
     data,
@@ -209,9 +223,10 @@ export default function LibrarySpace({
     scopedLinks: true,
     portal,
     jump: go,
-    open: () => show("Station"),
+    open: (name: string) => show(name === "Credits" ? "Credits" : "Station"),
     change: (patch: Partial<typeof initial>) => {
       if (patch.portal) warp(patch.portal);
+      if (patch.album) show("Credits");
     },
   };
   const empty = !galaxies.length;
@@ -226,7 +241,7 @@ export default function LibrarySpace({
         .find(
           (i) =>
             entries[i] &&
-            entries[i].id === t.id &&
+            entries[i].aliases?.includes(t.id || "") &&
             (!artist || entries[i].system === t.system),
         ) ??
       entries.findIndex((e) => (artist ? e.system === t.system : e.id === t.id))
@@ -279,16 +294,20 @@ export default function LibrarySpace({
   };
   const stats = useMemo(() => {
     const distinct = new Map(entries.map((e) => [e.system, e]));
-    const credited = [...distinct.values()].filter(
-      (e) => e.annotation?.artists.length,
+    const credited = [...distinct.values()].filter((e) =>
+      e.annotation?.artists.some((a) => a.role !== "Remixer"),
     );
     const unknown = [...distinct.values()].filter(
-      (e) => !e.topic && !e.annotation?.artists.length,
+      (e) =>
+        !e.topic && !e.annotation?.artists.some((a) => a.role !== "Remixer"),
     );
     const verified = new Set(
       entries
         .filter(
-          (e) => e.annotation?.mbid && (e.annotation?.artists.length || 0) > 1,
+          (e) =>
+            e.annotation?.mbid &&
+            (e.annotation?.artists.filter((a) => a.role !== "Remixer").length ||
+              0) > 1,
         )
         .map((e) => e.annotation!.mbid),
     );
@@ -312,17 +331,91 @@ export default function LibrarySpace({
     const t = setInterval(read, 1000);
     return () => clearInterval(t);
   }, [panel]);
+
+  const review = useMemo(
+    () =>
+      provider === "YouTube"
+        ? [
+            ...new Map(
+              entries.flatMap((e, i) =>
+                !e.annotation?.artists.length && candidate(e.title)
+                  ? [[e.id, i] as const]
+                  : [],
+              ),
+            ).values(),
+          ]
+        : [],
+    [entries, provider],
+  );
+  const routes = useMemo(() => {
+    const pairs = new Map<
+      string,
+      { from: number; to: number; songs: Map<string, number> }
+    >();
+    for (const [from, rows] of links)
+      for (const { to, song } of rows) {
+        if (from > to) continue;
+        const key = JSON.stringify(
+          [entries[from].system, entries[to].system].sort(),
+        );
+        const route = pairs.get(key) ?? {
+          from,
+          to,
+          songs: new Map<string, number>(),
+        };
+        route.songs.set(tracks[song].uid, song);
+        pairs.set(key, route);
+      }
+    return [...pairs.values()];
+  }, [links, entries, tracks]);
+  function art(i: number) {
+    const e = entries[i];
+    return e?.artwork ? (
+      <a className="coverLink" href={e.href} target="_blank" rel="noreferrer">
+        <img
+          loading="lazy"
+          src={e.artwork}
+          alt=""
+          onError={(e) => (e.currentTarget.hidden = true)}
+        />
+        {provider} · {e.original}
+      </a>
+    ) : null;
+  }
+  const destinations = [...new Set(outgoing.map((l) => l.to))];
   const graphControls = (
     <>
       <button aria-pressed={portals} onClick={() => toggle(!portals)}>
         Wormholes {portals ? "on" : "off"}
       </button>
       {portals &&
-        outgoing.map(({ song, to }) => (
-          <button key={song + "-" + to} onClick={() => travel(to)}>
-            Travel to {entries[to].artist} · {entries[song].title}
-          </button>
-        ))}
+        destinations.map((to) => {
+          if (panel === "Portal" && destination !== to) return null;
+          const songs = (links.get(system[0]) ?? []).filter((l) => l.to === to);
+          const all = routes.find(
+            (r) =>
+              [entries[r.from].system, entries[r.to].system].includes(
+                item?.system,
+              ) &&
+              [entries[r.from].system, entries[r.to].system].includes(
+                entries[to].system,
+              ),
+          );
+          const shared = all
+            ? [...all.songs.values()]
+            : songs.map((l) => l.song);
+          return (
+            <section key={to}>
+              <h4>{entries[to].artist}</h4>
+              {shared.map((song) => (
+                <div key={song}>{art(song) ?? entries[song].title}</div>
+              ))}
+              <button onClick={() => travel(to)}>
+                Travel to {entries[to].artist}
+              </button>
+            </section>
+          );
+        })}
     </>
   );
   const systemIndex = useMemo(
@@ -486,12 +579,22 @@ export default function LibrarySpace({
           ) : (
             <>
               {item && (level === "planet" || level === "system") && (
-                <p>{item.credit}</p>
+                <>
+                  <p>{item.credit}</p>
+                  {level === "planet" && (
+                    <>
+                      {art(index)}
+                      <button className="returnSystem" onClick={up}>
+                        Return to {item.artist} ›
+                      </button>
+                    </>
+                  )}
+                </>
               )}
               <div className="libRow">
                 {item && (level === "system" || level === "planet") && (
                   <button onClick={() => show("Credits")}>
-                    Details · {outgoing.length} links
+                    Details · {destinations.length} links
                   </button>
                 )}
                 {level === "system" && system.length > 18 && (
@@ -550,7 +653,9 @@ export default function LibrarySpace({
                 {level === "system" &&
                   item &&
                   (item.topic ||
-                    item.annotation?.artists.length ||
+                    item.annotation?.artists.some(
+                      (a) => a.role !== "Remixer",
+                    ) ||
                     provider === "Spotify") && (
                     <button
                       onClick={() =>
@@ -621,6 +726,29 @@ export default function LibrarySpace({
                 {provider} · {connected ? "Connected" : "No active connection"}
               </small>
               <h2>Command Centre</h2>
+              <small>
+                Flight deck · {quality} · {flat ? "Canvas" : "3D"}
+              </small>
+              <select
+                aria-label="Planet surface"
+                value={surface}
+                onChange={(e) => setSurface(e.target.value as typeof surface)}
+              >
+                {["Hybrid", "Artwork", "Realistic"].map((x) => (
+                  <option key={x} value={x}>
+                    {x} Planets
+                  </option>
+                ))}
+              </select>
+              <p>
+                {provider} artwork stays unmodified in details. Procedural
+                surfaces active.
+              </p>
+              {sun >= 0 && (
+                <button onClick={() => go({ level: "system", index: sun })}>
+                  Sun · {entries[sun].artist}
+                </button>
+              )}
               <div className="holo" aria-label="Galaxy map">
                 {galaxies.map((x, i) => {
                   const a = i * 2.39996,
@@ -669,7 +797,12 @@ export default function LibrarySpace({
                   key={x.ids[0]}
                   onClick={() => go({ level: "galaxy", index: x.ids[0] })}
                 >
-                  {i + 1} · {x.name} · {x.artists.size} systems
+                  {i + 1} · {x.name} · {x.artists.size} systems ·{" "}
+                  {collections.find((c) => c.id === x.collection)?.playlist
+                    ? "Playlist"
+                    : x.name === "Unclassified"
+                      ? "Unclassified"
+                      : "Genre"}
                 </button>
               ))}
               <h3>Scene coverage</h3>
@@ -736,24 +869,108 @@ export default function LibrarySpace({
                   Uploader names alone cannot verify artists.
                 </p>
               )}
-              {[...links].flatMap(([from, rows]) =>
-                rows
-                  .filter((l) => l.to > from)
-                  .map((l) => (
+
+              <p>
+                {routes.length} distinct connections · {review.length}{" "}
+                unresolved title candidates
+              </p>
+              <input
+                aria-label="Filter collaborations"
+                placeholder="Find collaborators or candidates"
+                value={filter}
+                onChange={(e) => query(e.target.value)}
+              />
+              {routes.map(({ from, to, songs }) => {
+                const names = entries[from].artist + " ↔ " + entries[to].artist;
+                if (!names.toLowerCase().includes(filter.toLowerCase()))
+                  return null;
+                return (
+                  <button
+                    key={from + "-" + to}
+                    onClick={() => {
+                      go({ level: "system", index: from });
+                      inspect(to);
+                      show("Portal");
+                    }}
+                  >
+                    {names} · {songs.size} shared
+                  </button>
+                );
+              })}
+              <details>
+                <summary>Review possible credits ({review.length})</summary>
+                {review
+                  .filter((i) =>
+                    entries[i].title
+                      .toLowerCase()
+                      .includes(filter.toLowerCase()),
+                  )
+                  .map((i) => (
                     <button
-                      key={from + "-" + l.song + "-" + l.to}
-                      onClick={() => go({ level: "system", index: from })}
+                      key={i}
+                      onClick={() => {
+                        go({ level: "planet", index: i });
+                        show("Credits");
+                      }}
                     >
-                      {entries[from].artist} ↔ {entries[l.to].artist} ·{" "}
-                      {entries[l.song].title}
+                      {entries[i].title}
                     </button>
-                  )),
-              )}
+                  ))}
+              </details>
               {coverage}
+            </section>
+          ) : drawer === "Portal" ? (
+            <section>
+              <h3>Wormhole · {item?.artist}</h3>
+              {graphControls}
             </section>
           ) : drawer === "Credits" && item ? (
             <section>
-              <h3>{item.title}</h3>
+              <h3>{level === "system" ? item.artist : item.title}</h3>
+              <p>{item.credit}</p>
+              {level === "system" ? (
+                <details open>
+                  <summary>{system.length} songs</summary>
+                  {system.map((i) => (
+                    <button
+                      key={i}
+                      onClick={() => go({ level: "planet", index: i })}
+                    >
+                      {entries[i].title} {entries[i].album}
+                    </button>
+                  ))}
+                </details>
+              ) : (
+                art(index)
+              )}
+              <p>
+                {item.annotation?.mbid
+                  ? "Confirmed MusicBrainz recording"
+                  : item.annotation?.artists.length
+                    ? "User-confirmed credits"
+                    : "Recording identity uncertain · " + provider + " ID"}{" "}
+                ·{" "}
+                {item.annotation?.artists
+                  .map((a) => a.name + " (" + a.role + ")")
+                  .join(", ")}
+              </p>
+              <p>
+                Playlists ·{" "}
+                {collections
+                  .filter(
+                    (c) =>
+                      c.playlist &&
+                      c.entries.some((e) =>
+                        (level === "system" ? system : [index]).some(
+                          (i) =>
+                            tracks[i].uid ===
+                            provider + ":" + (notes[e.id]?.mbid || e.id),
+                        ),
+                      ),
+                  )
+                  .map((c) => c.name)
+                  .join(", ") || "None loaded"}
+              </p>
               <p>
                 {item.artist} ·{" "}
                 {item.annotation?.album || item.album || "Album unavailable"} ·{" "}

@@ -34,7 +34,7 @@ function World({
     galaxies.length > 12 ||
     galaxies.some((g) => g.artists.size > cap.systems || g.ids.length > 18);
   const detailLevel = view.level === "system" || view.level === "planet";
-  const windowIndex = rebuild ? view.index : 0;
+  const windowIndex = detailLevel ? view.index : -1;
   const activeDisk =
     view.level === "overview" || view.level === "home" ? undefined : selected;
   const expanded = useRef(false);
@@ -63,6 +63,39 @@ function World({
     cloud.wrapS = T.RepeatWrapping;
     cloud.wrapT = T.RepeatWrapping;
     const geometries = new Map<number, T.SphereGeometry>();
+    let disposed = false;
+    const textures: T.Texture[] = [];
+    async function paint(mat: T.ShaderMaterial, file: File) {
+      try {
+        const image = await createImageBitmap(file);
+        if (disposed) {
+          image.close();
+          return;
+        }
+        const size =
+          view.level === "planet"
+            ? quality === "Low"
+              ? 512
+              : 1024
+            : quality === "High"
+              ? 256
+              : 128;
+        const factor = Math.min(1, size / Math.max(image.width, image.height));
+        const tile = document.createElement("canvas");
+        tile.width = Math.max(1, Math.round(factor * image.width));
+        tile.height = Math.max(1, Math.round(factor * image.height));
+        tile.getContext("2d")!.drawImage(image, 0, 0, tile.width, tile.height);
+        image.close();
+        const texture = new T.CanvasTexture(tile);
+        textures.push(texture);
+        mat.uniforms.cover.value = texture;
+        mat.uniforms.ratio.value = tile.width / tile.height;
+        mat.uniforms.strength.value = mission.surface === "Artwork" ? 1 : 0.83;
+        labels.setAttribute("data-textures", String(textures.length));
+      } catch {
+        /* Leave procedural material active for unreadable files. */
+      }
+    }
     const farStars: T.Mesh[] = [];
     function body(
       parent: T.Object3D,
@@ -168,6 +201,12 @@ function World({
           n.object.userData.place,
           n.object.userData.id,
         );
+      else if (
+        current.current.view.level === "system" &&
+        n.view.level === "system" &&
+        current.current.mission.scopedLinks
+      )
+        current.current.mission.open("Credits");
       else current.current.go(n.view);
     }
     const shown = galaxies.slice(0, 12);
@@ -216,13 +255,9 @@ function World({
           0.6 + Math.sin(k * 0.7) * 0.4,
         );
       });
-      const cheap = artists
-        .map((ids, k) => k)
-        .filter(
-          (k) =>
-            k >= direct &&
-            !(focusDisk && detailLevel && artists[k].includes(windowIndex)),
-        );
+      const cheap = detailLevel
+        ? []
+        : artists.map((ids, k) => k).filter((k) => k >= direct);
       if (cheap.length) {
         const points = new T.InstancedMesh(
           new T.SphereGeometry(1, 8, 6),
@@ -252,8 +287,7 @@ function World({
       }
       artists.forEach((ids, k) => {
         if (
-          k >= direct &&
-          !(focusDisk && detailLevel && ids.includes(windowIndex))
+          detailLevel ? !(focusDisk && ids.includes(windowIndex)) : k >= direct
         )
           return;
         const system = new T.Group();
@@ -281,7 +315,8 @@ function World({
         if (!detailLevel || !focusDisk || !ids.includes(view.index)) return;
         const start =
           Math.floor(Math.max(0, ids.indexOf(view.index)) / 18) * 18;
-        const planets = ids.slice(start, start + 18);
+        const planets =
+          view.level === "planet" ? [view.index] : ids.slice(start, start + 18);
 
         planets.forEach((id, l) => {
           const orbit = new T.Group(),
@@ -313,6 +348,9 @@ function World({
             tracks[id].title,
             size * 4.25,
           );
+          const cover = mission.covers?.get(tracks[id].uid);
+          if (cover && mission.surface !== "Realistic")
+            void paint(planet.material, cover);
           planet.position.x = d;
           planet.rotation.z =
             [...tracks[id].uid].reduce(
@@ -348,6 +386,14 @@ function World({
     const tags = nodes.map((n) => {
       const el = document.createElement("button");
       el.textContent = n.name;
+      if (n.view.level === "planet") {
+        el.setAttribute("aria-label", n.name);
+        el.title = n.name + " · " + tracks[n.view.index].artist;
+        const sub = document.createElement("small");
+        sub.textContent = tracks[n.view.index].artist;
+        el.append(sub);
+        el.className = "songTag";
+      }
       el.hidden = true;
       el.onclick = () => activate(n);
       labels.appendChild(el);
@@ -521,9 +567,10 @@ function World({
                   (n.object.parent?.parent === active?.object ||
                     n.object.parent === active?.object)
                 : v.level === "system"
-                  ? n.view.level === "planet" &&
-                    n.object.parent?.parent === active?.object.parent
-                  : false,
+                  ? n === active ||
+                    (n.view.level === "planet" &&
+                      n.object.parent?.parent === active?.object.parent)
+                  : v.level === "planet" && n === active,
         );
         const visibleSet = new Set(visible);
         nodes.forEach((n, i) => {
@@ -619,7 +666,7 @@ function World({
         quality !== "High";
       lod.visible = far;
       farStars.forEach((star, i) => {
-        star.visible = !far;
+        star.visible = !far && v.level !== "planet";
         if (far) {
           const p = star.matrixWorld.elements;
           starPositionsBuffer.setXYZ(i, p[12], p[13], p[14]);
@@ -639,6 +686,7 @@ function World({
 
       const width = canvas.clientWidth,
         height = canvas.clientHeight;
+      let starLabelY = -1000;
       const candidates = new Map<
         number,
         { tag: HTMLButtonElement; x: number; y: number; score: number }
@@ -646,7 +694,12 @@ function World({
       const cellWidth = Math.min(132, width * 0.31),
         cellHeight = 34;
       const columns = Math.ceil(width / cellWidth);
-      const galaxy = v.level === "galaxy";
+      const galaxy = v.level === "galaxy" || v.level === "system";
+      if (detailLevel)
+        labels.setAttribute(
+          "data-planets",
+          String(visible.filter((n) => n.view.level === "planet").length),
+        );
       if (
         galaxy &&
         labels.getAttribute("data-rendered") !== String(visible.length)
@@ -678,6 +731,19 @@ function World({
           tag.hidden = true;
           continue;
         }
+        if (detailLevel && n === active) {
+          tag.classList.add("focusTag");
+          const radius =
+            (n.object.scale.x * height * camera.projectionMatrix.elements[5]) /
+            (2 * Math.max(0.001, camera.position.distanceTo(to)));
+          starLabelY = Math.min(height - 98, y + radius + 10);
+          place(
+            tag,
+            x,
+            v.level === "system" ? starLabelY : Math.max(108, y - radius - 52),
+          );
+          continue;
+        }
         if (!galaxy) {
           place(tag, x, y + (v.level === "overview" ? 32 : 18));
           continue;
@@ -687,6 +753,10 @@ function World({
           row = Math.floor(y / cellHeight);
         const key = row * columns + col;
         const distance = (x - pointer.x) ** 2 + (y - pointer.y) ** 2;
+        if (v.level === "system") {
+          tag.classList.toggle("nearTag", distance < 900);
+          n.object.children[0].scale.setScalar(distance < 900 ? 4.6 : 3.4);
+        }
         const score =
           distance < 900
             ? distance - 900
@@ -725,10 +795,23 @@ function World({
           continue;
         }
         occupied.set(row * columns + col, [{ x, y }]);
-        place(tag, x, y + 14);
+        place(
+          tag,
+          x,
+          v.level === "system" &&
+            Math.abs(x - width / 2) < cellWidth &&
+            Math.abs(y - 46 - starLabelY) < 36 &&
+            score >= 0
+            ? y + 18
+            : y + (v.level === "system" ? (score < 0 ? -70 : -46) : 14),
+        );
       }
     };
     return () => {
+      disposed = true;
+      textures.forEach((t) => t.dispose());
+      labels.removeAttribute("data-textures");
+      labels.removeAttribute("data-planets");
       labels.removeAttribute("data-rendered");
       scene.remove(lod);
       lod.geometry.dispose();
@@ -765,12 +848,13 @@ function World({
     homeScene?.sun,
     homeScene?.orbit.join(","),
     mission.list,
+    mission.surface,
+    mission.covers,
     tracks,
     quality,
     windowIndex,
     activeDisk,
     detailLevel,
-    detailLevel ? view.index : -1,
   ]);
   useFrame((_, dt) => update.current(dt));
   return null;

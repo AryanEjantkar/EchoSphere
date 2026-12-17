@@ -156,7 +156,7 @@ export function Account({
     </div>
   );
 }
-type Entry = Song & { id: string; type: string };
+type Entry = Song & { artwork?: string; id: string; type: string };
 const labels = {
   tracks: "Saved tracks",
   albums: "Saved albums",
@@ -315,6 +315,7 @@ export default function Library() {
                   credit: x.artist,
                   href: href(x),
                   album: x.album,
+                  artwork: x.artwork,
                 })),
             },
           ],

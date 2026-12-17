@@ -15,13 +15,24 @@ try {
   const wait = async () => p.waitForTimeout(3400);
   const shot = async (name) => {
     await wait();
-    await p.screenshot({ path: "EchoSphere-" + name + ".png", timeout: 35000 });
-    console.log(name, await p.locator(".caption h2").textContent());
+    await p.screenshot({
+      path: ".preview/EchoSphere-" + name + ".png",
+      timeout: 35000,
+    });
+    console.log(
+      name,
+      await p
+        .locator(name.endsWith("earth") ? ".homeDeck small" : ".caption h2")
+        .textContent(),
+    );
   };
   await p.goto("http://127.0.0.1:" + (process.argv[2] || 3100), {
     waitUntil: "networkidle",
   });
-  await p.screenshot({ path: "EchoSphere-desktop.png", fullPage: true });
+  await p.screenshot({
+    path: ".preview/EchoSphere-desktop.png",
+    fullPage: true,
+  });
   await click("Explore demo");
   await p.locator(".labels button").first().waitFor({ state: "attached" });
   console.log(
@@ -93,7 +104,10 @@ try {
   console.log("fallback OK");
   await click("Music profiles");
   await p.waitForTimeout(600);
-  await p.screenshot({ path: "EchoSphere-mobile.png", fullPage: true });
+  await p.screenshot({
+    path: ".preview/EchoSphere-mobile.png",
+    fullPage: true,
+  });
 } finally {
   await b.close();
 }

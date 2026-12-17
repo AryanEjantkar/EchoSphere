@@ -80,6 +80,9 @@ export function globe(
   return new T.ShaderMaterial({
     uniforms: {
       surface: { value: map },
+      cover: { value: null },
+      ratio: { value: 1 },
+      strength: { value: 0 },
       clouds: { value: clouds },
       t: { value: 0 },
       tint: { value: new T.Color(color) },
@@ -88,7 +91,7 @@ export function globe(
     vertexShader: `varying vec3 n;varying vec3 eye;varying vec2 st;
  void main(){st=uv;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);eye=-p.xyz;gl_Position=projectionMatrix*p;}`,
     fragmentShader: `varying vec3 n;varying vec3 eye;varying vec2 st;
- uniform sampler2D surface;uniform sampler2D clouds;uniform float t;uniform vec3 tint;
+ uniform sampler2D cover;uniform float ratio,strength; uniform sampler2D surface;uniform sampler2D clouds;uniform float t;uniform vec3 tint;
  void main(){
  vec3 N=normalize(n),V=normalize(eye),L=normalize(vec3(-.85,.58,.37));
  float light=dot(N,L),rim=pow(1.-max(0.,dot(N,V)),3.);
@@ -105,6 +108,15 @@ export function globe(
  #else
  float stripe=sin(st.y*74.+vapor*2.+sin(st.x*12.56)*.7);
  col=mix(sqrt(tint),vec3(.97,.91,.81),.31+.22*stripe+.19*vapor)*(.13+.98*max(light,0.))+sqrt(tint)*rim*.55;
+ if(strength>0.){
+ // Project on the visible hemisphere, preserving image aspect at the centre.
+ vec2 p=N.xy*vec2(max(1.,1./ratio),max(1.,ratio));
+ p.x+=.035*sin(t*.24);
+ vec2 uv=p*.54+.5;
+ float edge=1.-smoothstep(.86,.93,max(abs(p.x),abs(p.y)));
+ vec3 art=texture2D(cover,clamp(uv,0.,1.)).rgb;
+ col=mix(col,art*(.79+.27*max(light,0.))+.18*rim,edge*strength*(1.-rim));
+ }
  #endif
  gl_FragColor=vec4(col,1.);}`,
   });

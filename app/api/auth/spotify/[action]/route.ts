@@ -231,6 +231,12 @@ function page(data: any, kind: string, offset: number) {
       type,
       title: item.name,
       artist: artists,
+      artwork:
+        type === "track"
+          ? item.album?.images?.find((x: { url?: string }) =>
+              x.url?.startsWith("https://i.scdn.co/"),
+            )?.url
+          : undefined,
       album:
         type === "track" && typeof item.album?.name === "string"
           ? item.album.name

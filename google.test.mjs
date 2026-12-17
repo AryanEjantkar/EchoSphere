@@ -152,3 +152,50 @@ for (const count of [10, 50, 100, 500, 1000])
       }
     },
   );
+test("Phase 6.2 credits, distinct editions, aliases and explicit remixes", async () => {
+  const hook = registerHooks({
+    resolve(name, ctx, next) {
+      return next(name === "./music" ? "./music.ts" : name, ctx);
+    },
+  });
+  try {
+    const { candidate, buildScene } = await import("./app/libraryScene.ts");
+    for (const join of ["ft.", "feat.", "featuring", "&", "x", "and"])
+      assert(candidate("A " + join + " B - Song"));
+    assert(!candidate("A - Rock and Roll"));
+    const entries = ["audio", "video", "live", "remix"].map((id) => ({
+      id,
+      title: "Same",
+      system: "ch",
+      artist: "Channel",
+    }));
+    const artists = [
+      { name: "A", role: "Primary" },
+      { name: "B", role: "Featured" },
+      { name: "R", role: "Remixer" },
+    ];
+    const original = { artists, mbid: "one", remixes: ["two"] };
+    const {
+      tracks,
+      galaxies,
+      links,
+      moons,
+      entries: rows,
+    } = buildScene("YouTube", [{ entries, id: "" }], {
+      audio: original,
+      video: original,
+      remix: { artists, mbid: "two" },
+    });
+    assert.deepEqual(rows[0].aliases, ["audio", "video"]);
+    assert.equal(galaxies[0].artists.size, 3);
+    assert.equal(new Set(tracks.map((t) => t.uid)).size, 3);
+    assert.equal(links.get(0).length, 2);
+    assert.equal(new Set(links.get(0).map((l) => l.to)).size, 1);
+    assert.deepEqual(
+      moons.get(0).map((i) => tracks[i].uid),
+      ["YouTube:two"],
+    );
+  } finally {
+    hook.deregister();
+  }
+});

@@ -130,9 +130,19 @@ try {
     await shot("galaxy");
     await click("Aurelia");
     await button("Tidal Light").waitFor();
+    await p
+      .locator(".labels[data-planets='4'] .focusTag")
+      .filter({ hasText: "Aurelia" })
+      .click();
+    await p.getByText("4 songs", { exact: true }).waitFor();
+    await click("Close panel");
     await shot("system");
     await click("Tidal Light");
     await click("Set as home");
+    await p
+      .locator(".labels[data-planets='1'] .focusTag")
+      .filter({ hasText: "Tidal Light" })
+      .waitFor();
     await shot("planet");
 
     const check = async (level) =>
