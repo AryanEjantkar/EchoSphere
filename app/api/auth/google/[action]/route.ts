@@ -10,6 +10,7 @@ const scopes = {
 };
 type Mode = keyof typeof scopes;
 type Grant = {
+  profile: string;
   access: string;
   refresh?: string;
   expires: number;
@@ -131,6 +132,7 @@ async function token(
         " scope was not granted. Connect again and allow read access.",
     );
   return {
+    profile: old?.profile || nonce(),
     access: t.access_token,
     refresh: t.refresh_token || old?.refresh,
     expires: Date.now() + 1000 * t.expires_in,
@@ -266,9 +268,18 @@ async function library(
     const ids = [
       ...new Set(items.flatMap((x) => x.snippet.resourceId?.videoId ?? [])),
     ];
-    return { videos: await metadata(ids), next };
+    const videos = await metadata(ids);
+    return {
+      videos,
+      next,
+      received: items.length,
+      missing:
+        items.filter((x) => !x.snippet.resourceId?.videoId).length +
+        ids.length -
+        videos.length,
+    };
   }
-  return { videos: items.map(video), next };
+  return { videos: items.map(video), next, received: items.length };
 }
 async function archive(g: Grant) {
   if (g.busy) return { state: "IN_PROGRESS" };
@@ -358,6 +369,7 @@ async function handle(req: NextRequest) {
   }
   if (!post && action === "status")
     return json({
+      profile: s?.library?.profile,
       library: !!s?.library,
       history: !!s?.history,
       notice: s?.notice,
@@ -399,16 +411,14 @@ async function handle(req: NextRequest) {
   if (action === "disconnect") {
     sessions.delete(id);
     const results = await Promise.allSettled(
-      [s?.library, s?.history]
-        .filter(Boolean)
-        .map((g) =>
-          fetch("https://oauth2.googleapis.com/revoke", {
-            method: "POST",
-            body: new URLSearchParams({ token: g!.refresh || g!.access }),
-            redirect: "error",
-            signal: AbortSignal.timeout(12000),
-          }),
-        ),
+      [s?.library, s?.history].filter(Boolean).map((g) =>
+        fetch("https://oauth2.googleapis.com/revoke", {
+          method: "POST",
+          body: new URLSearchParams({ token: g!.refresh || g!.access }),
+          redirect: "error",
+          signal: AbortSignal.timeout(12000),
+        }),
+      ),
     );
     return Response.json(
       { warning: results.some((x) => x.status === "rejected" || !x.value.ok) },

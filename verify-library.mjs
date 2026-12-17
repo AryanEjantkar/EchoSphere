@@ -71,7 +71,7 @@ try {
     await p.route("**/api/auth/google/**", (r) => {
       const action = new URL(r.request().url()).pathname.split("/").pop();
       const json = {
-        status: { library: true },
+        status: { library: true, profile: "test-session" },
         channel: { channels: ["Synthetic fixture"] },
         playlists: { lists },
         likes: {
@@ -80,7 +80,18 @@ try {
             { ...songs[0], title: "Excluded", id: "other", categoryId: "20" },
           ],
         },
-        items: { videos: songs },
+        items:
+          new URL(r.request().url()).searchParams.get("list") === "test1"
+            ? {
+                videos: Array.from({ length: 2000 }, (_, i) => ({
+                  id: "large" + i,
+                  title: "Number " + i,
+                  channelId: "unique" + i,
+                  channel: "Solo " + i + " - Topic",
+                  categoryId: "10",
+                })),
+              }
+            : { videos: songs },
       }[action];
       return json ? r.fulfill({ json }) : r.abort();
     });
@@ -123,10 +134,36 @@ try {
     await click("Tidal Light");
     await click("Set as home");
     await shot("planet");
+
+    const check = async (level) =>
+      p.locator('.librarySpace[data-level="' + level + '"]').waitFor();
+    await click("Zoom Out");
+    await check("system");
+    await click("Zoom Out");
+    await check("galaxy");
+    await click("Zoom Out");
+    await check("overview");
+    await click("Back");
+    await check("galaxy");
+    await click("Forward");
+    await check("overview");
+    await click("Reset Camera");
     await click("Universe");
     await click("Home");
-    await button("Home planet").waitFor();
-    await click("Back");
+
+    await check("home");
+    await button("Earth · Tidal Light · User-selected").waitFor();
+    await click("Full universe");
+    await click("After Hours");
+    await click("Orion");
+    await click("Set as Sun");
+    await click("Home");
+    await button("Sun · Orion · User-selected").waitFor();
+    await button("Earth · Tidal Light · User-selected").waitFor();
+    await shot("home");
+    await click("Artist · Aurelia");
+    await check("system");
+
     await click("Free flight");
     await click("Guided");
     await click("Search");
@@ -139,10 +176,80 @@ try {
       .first()
       .waitFor();
     await click("Close panel");
-    await p.locator(".libTop").getByText("Library").click();
+    await click("Library");
     await p
       .getByText("24 music videos among 24 loaded", { exact: false })
       .waitFor();
+
+    await click("Close panel");
+    await click("Visit planet");
+    await click("Details · 0 links");
+    await p.locator('input[name="Primary"]').fill("Aurelia");
+    await p.locator('input[name="Featured"]').fill("Orion; Celeste");
+    await click("Save session credits");
+    await click("Zoom Out");
+    await click("Details · 2 links");
+    await click("Wormholes on");
+    assert.equal(await p.getByText(/Travel to Orion/).count(), 0);
+    await click("Wormholes off");
+    await p
+      .getByText(/Travel to Orion/)
+      .first()
+      .click();
+    await p
+      .locator(".libInfo h2")
+      .getByText("Orion", { exact: true })
+      .or(p.locator(".libInfo h2").filter({ hasText: "Orion" }))
+      .first()
+      .waitFor();
+    await shot("wormhole");
+    await click("Command Centre");
+    await p.locator(".command").waitFor();
+    await shot("station");
+    await click("Return to Universe");
+    await click("Stardust");
+    await p.locator('.librarySpace[data-systems="2000"]').waitFor();
+    await p.locator(".labels button:visible").first().waitFor();
+    await shot("large");
+    const perf = await p.evaluate(async () => {
+      const gl = document.querySelector(".cosmic canvas").getContext("webgl2");
+      const renderer = gl.getParameter(
+        gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL,
+      );
+      let frames = 0,
+        start = performance.now();
+      await new Promise((resolve) => {
+        function tick() {
+          frames++;
+          if (performance.now() - start > 3000) resolve();
+          else requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      });
+      return {
+        renderer,
+        callbacksPerSecond: (frames * 1000) / (performance.now() - start),
+        labels: document.querySelectorAll(".labels button:not([hidden])")
+          .length,
+      };
+    });
+    console.log(width, height, perf);
+    await click("Search");
+    await p
+      .getByPlaceholder("Find a galaxy, artist or song")
+      .fill("Number 1999");
+    await p.locator(".libPair").getByText("Number 1999").first().click();
+    await check("planet");
+    await p.keyboard.press("Escape");
+    await check("system");
+    await click("Command Centre");
+    await click("Load all owned playlists & likes");
+    await p.getByText("All returned pages loaded", { exact: true }).waitFor();
+    await p.reload();
+    await button("Unclassified").waitFor();
+    await click("Home");
+    await button("Sun · Orion · User-selected").waitFor();
+    await button("Earth · Tidal Light · User-selected").waitFor();
     assert.deepEqual(errors, []);
     console.log(
       label,

@@ -324,6 +324,7 @@ export default function Library() {
     <LibrarySpace
       key={kind}
       provider="Spotify"
+      connected={connected}
       collections={collections}
       target={target?.collection === kind ? target : undefined}
       choose={(id) => {

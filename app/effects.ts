@@ -290,7 +290,8 @@ export function extras(
     dispose(detail);
     dispose(effect);
     phase = clock;
-    if (v.level === "overview") actions.set(station, () => m.open("Station"));
+    if (v.level === "overview" || v.level === "home")
+      actions.set(station, () => m.open("Station"));
     if (!active) return;
     const t = tracks[v.index];
     if (v.level === "planet") {
@@ -333,7 +334,9 @@ export function extras(
       }
     } else if (v.level === "system") {
       detail.scale.setScalar(1);
-      const index = tracks.findIndex((s) => norm(s.artist) === norm(t.artist));
+      const index = m.scopedLinks
+        ? (active.object.parent?.userData.tracks?.[0] ?? v.index)
+        : tracks.findIndex((s) => norm(s.artist) === norm(t.artist));
       const links = m.data.links.get(index) || [];
       links.slice(0, 4).forEach((link, j) => {
         const portal = new T.Group();
@@ -422,7 +425,14 @@ export function extras(
       redraw(m, v, active);
     old = m;
     prev = v;
-    station.visible = v.level === "overview" || m.free;
+    station.position.set(
+      ...((v.level === "home" ? [0, 5.6, 0] : [-10, 4, 5]) as [
+        number,
+        number,
+        number,
+      ]),
+    );
+    station.visible = v.level === "overview" || v.level === "home" || m.free;
     station.rotation.y = clock * 0.21;
     station.getWorldPosition(point).project(camera);
     label.hidden =

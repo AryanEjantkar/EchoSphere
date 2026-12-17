@@ -1,6 +1,19 @@
 import { group, norm } from "./music";
 import type { Galaxy, Track } from "./cosmos";
+export type Credit = { name: string; id?: string; role: string };
+export type Annotation = {
+  title?: string;
+  artists: Credit[];
+  genre?: string;
+  album?: string;
+  date?: string;
+  mbid?: string;
+};
 export type Entry = {
+  annotation?: Annotation;
+  original?: string;
+  topic?: boolean;
+
   id: string;
   title: string;
   artist: string;
@@ -16,7 +29,11 @@ export type Collection = {
   entries: Entry[];
   playlist?: boolean;
 };
-export function buildScene(provider: string, collections: Collection[]) {
+export function buildScene(
+  provider: string,
+  collections: Collection[],
+  notes: Record<string, Annotation> = {},
+) {
   const tracks: Track[] = [],
     entries: Entry[] = [],
     galaxies: (Galaxy & { collection: string })[] = [];
@@ -24,9 +41,34 @@ export function buildScene(provider: string, collections: Collection[]) {
     const bins = new Map<string, Entry[]>();
     if (c.playlist) bins.set(c.name, []);
     for (const e of new Map(c.entries.map((e) => [e.id, e])).values()) {
-      const name = c.playlist ? c.name : e.genre || "Unclassified";
+      const note = notes[e.id];
+      const name = c.playlist
+        ? c.name
+        : note?.genre || e.genre || "Unclassified";
       if (!bins.has(name)) bins.set(name, []);
-      bins.get(name)!.push(e);
+      const credits = note?.artists.length ? note.artists : [undefined];
+      for (const credit of credits)
+        bins
+          .get(name)!
+          .push({
+            ...e,
+            annotation: note,
+            original: e.title,
+            title: note?.title || e.title,
+            album: note?.album || e.album,
+            genre: note?.genre || e.genre,
+            artist: credit?.name || e.artist,
+            system: credit
+              ? credit.id || "local:" + norm(credit.name)
+              : e.system,
+            credit: credit
+              ? credit.role +
+                " · " +
+                (credit.id ? "MusicBrainz" : "Manual") +
+                " · " +
+                e.credit
+              : e.credit,
+          });
     }
     for (const [name, items] of bins) {
       const g = {
@@ -43,17 +85,20 @@ export function buildScene(provider: string, collections: Collection[]) {
         ids: [] as number[],
         artists: new Map<string, number[]>(),
       };
-      const grouped = group(
-        items.map((e) => ({
-          artist: e.artist,
-          title: e.title,
-          album: e.album || "",
-          genre: e.genre,
-          source: provider,
-          recordingId: provider + ":" + e.id,
-          time: 0,
-          isrc: "",
-        })),
+      const grouped = items.map(
+        (e) =>
+          group([
+            {
+              artist: e.artist,
+              title: e.title,
+              album: e.album || "",
+              genre: e.genre,
+              source: provider,
+              recordingId: provider + ":" + (e.annotation?.mbid || e.id),
+              time: 0,
+              isrc: "",
+            },
+          ])[0],
       );
       grouped.forEach((track, i) => {
         const entry = items[i],
@@ -69,5 +114,25 @@ export function buildScene(provider: string, collections: Collection[]) {
       galaxies.push(g);
     }
   }
-  return { galaxies, tracks, entries };
+  const links = new Map<number, { to: number; song: number }[]>();
+  for (const g of galaxies) {
+    const shared = new Map<string, number[]>();
+    for (const i of g.ids) {
+      if (!entries[i]?.annotation?.artists.length) continue;
+      const id = entries[i].id;
+      if (!shared.has(id)) shared.set(id, []);
+      shared.get(id)!.push(i);
+    }
+    for (const ids of shared.values())
+      for (const i of ids) {
+        const from = g.artists.get(entries[i].system)![0];
+        for (const j of ids) {
+          const to = g.artists.get(entries[j].system)![0];
+          if (from === to) continue;
+          if (!links.has(from)) links.set(from, []);
+          links.get(from)!.push({ to, song: i });
+        }
+      }
+  }
+  return { galaxies, tracks, entries, links };
 }

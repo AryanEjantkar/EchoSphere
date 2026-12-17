@@ -94,6 +94,14 @@ async function lookup(id: string, artist: boolean): Promise<Result> {
         id,
         title: item.title,
         artists,
+        genres: item.genres?.map((g: any) => g.name) ?? [],
+        releases:
+          item.releases?.map((r: any) => ({ title: r.title, date: r.date })) ??
+          [],
+        remixers:
+          item.relations
+            ?.filter((r: any) => r.type === "remixer" && r.artist?.id)
+            .map((r: any) => ({ id: r.artist.id, name: r.artist.name })) ?? [],
         relationshipCount: item.relations?.length || 0,
       },
     };

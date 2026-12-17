@@ -17,6 +17,7 @@ function World({
   quality,
   burst,
   mission,
+  homeScene,
   fallback,
 }: SceneProps) {
   const { scene, camera, gl } = useThree();
@@ -25,14 +26,17 @@ function World({
     "/clouds.jpg",
   ]);
   const update = useRef<(dt: number) => void>(() => {});
-  const current = useRef({ view, go, burst, mission });
-  current.current = { view, go, burst, mission };
+  const current = useRef({ view, go, burst, mission, homeScene });
+  current.current = { view, go, burst, mission, homeScene };
   const selected = galaxies.find((g) => g.ids.includes(view.index));
   const cap = limits[quality];
   const rebuild =
     galaxies.length > 12 ||
     galaxies.some((g) => g.artists.size > cap.systems || g.ids.length > 18);
+  const detailLevel = view.level === "system" || view.level === "planet";
   const windowIndex = rebuild ? view.index : 0;
+  const activeDisk =
+    view.level === "overview" || view.level === "home" ? undefined : selected;
   const expanded = useRef(false);
   const lastTarget = useRef(new T.Vector3());
   useEffect(() => {
@@ -99,6 +103,73 @@ function World({
     home.rotation.y = -1.9;
     home.rotation.z = -0.24;
     home.add(glow("#3278fc", 6.4, halo, 0.48));
+
+    if (view.level === "home" && homeScene) {
+      const portrait = canvas.clientWidth < canvas.clientHeight;
+      home.position.set(portrait ? -3 : -5, portrait ? 3 : 0, 0);
+      home.scale.setScalar(2.55);
+      const earth = nodes[0];
+      earth.name =
+        homeScene.earth >= 0
+          ? "Earth · " + tracks[homeScene.earth].title
+          : "Earth";
+      home.userData.place = "earth";
+      const starGroup = new T.Group();
+      root.add(starGroup);
+      starGroup.position.set(portrait ? 3 : 5, portrait ? -1 : 0, 0);
+      const sun = body(
+        starGroup,
+        1.18,
+        1,
+        "#ffae53",
+        { level: "home", index: -1 },
+        homeScene.sun >= 0
+          ? "Sun · " + tracks[homeScene.sun].artist
+          : "Sun · Unassigned",
+        7,
+      );
+      sun.userData.place = "sun";
+      const ids = homeScene.orbit.slice(0, 18);
+      ids.forEach((id, k) => {
+        const orbit = new T.Group();
+        const d = 2.15 + (2.3 * (k + 1)) / ids.length;
+        orbit.rotation.z = k * 2.4 + 0.3;
+        const ring = new T.Mesh(
+          new T.RingGeometry(d - 0.012, d + 0.012, 90),
+          new T.MeshBasicMaterial({
+            color: "#ffecc7",
+            transparent: true,
+            opacity: 0.28,
+            side: T.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        orbit.add(ring);
+        starGroup.add(orbit);
+        spins.push(orbit);
+        const planet = body(
+          orbit,
+          0.21,
+          2,
+          hue(tracks[id].uid),
+          { level: "home", index: -2 - k },
+          tracks[id].title,
+          2,
+        );
+        planet.position.x = d;
+        planet.userData.place = "planet";
+        planet.userData.id = id;
+      });
+      starGroup.rotation.x = 0.75;
+    }
+    function activate(n: Node) {
+      if (n.object.userData.place)
+        current.current.homeScene?.pick(
+          n.object.userData.place,
+          n.object.userData.id,
+        );
+      else current.current.go(n.view);
+    }
     const shown = galaxies.slice(0, 12);
     if (selected && !shown.includes(selected)) shown[11] = selected;
     const wide = shown.length > 6;
@@ -131,16 +202,62 @@ function World({
         name: g.name,
         distance: 26,
       });
-      let artists = [...g.artists.values()];
-      const found = artists.find((ids) => ids.includes(windowIndex));
-      artists = artists.slice(0, cap.systems);
-      if (found && !artists.includes(found))
-        artists[artists.length - 1] = found;
+
+      const artists = [...g.artists.values()];
+      const focusDisk = activeDisk === g;
+      const dense = artists.length > cap.systems;
+      const direct = !focusDisk && rebuild ? 0 : dense ? 0 : artists.length;
+      const positions = artists.map((ids, k) => {
+        const a = k * 2.39996 + 0.6,
+          r = 2.3 + 7.3 * Math.sqrt((k + 1) / artists.length);
+        return new T.Vector3(
+          Math.cos(a) * r,
+          Math.sin(a) * r,
+          0.6 + Math.sin(k * 0.7) * 0.4,
+        );
+      });
+      const cheap = artists
+        .map((ids, k) => k)
+        .filter(
+          (k) =>
+            k >= direct &&
+            !(focusDisk && detailLevel && artists[k].includes(windowIndex)),
+        );
+      if (cheap.length) {
+        const points = new T.InstancedMesh(
+          new T.SphereGeometry(1, 8, 6),
+          new T.MeshBasicMaterial({ color: "#fff1c2" }),
+          cheap.length,
+        );
+        const matrix = new T.Matrix4();
+        const size = Math.min(0.23, 3 / Math.sqrt(artists.length));
+        cheap.forEach((k, i) => {
+          points.setMatrixAt(
+            i,
+            matrix.makeScale(size, size, size).setPosition(positions[k]),
+          );
+          if ((!focusDisk || detailLevel) && !mission.list) return;
+          const proxy = new T.Object3D();
+          proxy.position.copy(positions[k]);
+          disk.add(proxy);
+          nodes.push({
+            object: proxy,
+            view: { level: "system", index: artists[k][0] },
+            name: tracks[artists[k][0]].artist,
+            distance: 8.7,
+          });
+        });
+        points.computeBoundingSphere();
+        disk.add(points);
+      }
       artists.forEach((ids, k) => {
-        const system = new T.Group(),
-          r = 3.6 + 5.6 * Math.sqrt(k / Math.max(1, artists.length - 1)),
-          a = k * 2.4 + 0.6;
-        system.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.6);
+        if (
+          k >= direct &&
+          !(focusDisk && detailLevel && ids.includes(windowIndex))
+        )
+          return;
+        const system = new T.Group();
+        system.position.copy(positions[k]);
         disk.add(system);
         system.userData.tracks = ids;
         const i = ids[0],
@@ -149,16 +266,23 @@ function World({
             0.45,
             1,
             ["#ffac44", "#80caff", "#ff7345"][k % 3],
-            { level: "system", index: i },
+            {
+              level: "system",
+              index:
+                view.level === "system" && ids.includes(view.index)
+                  ? view.index
+                  : i,
+            },
             tracks[i].artist,
             8.7,
           );
         farStars.push(star);
         star.add(glow("#fff6cd", 6.2, halo, 0.85));
-        if (rebuild && !ids.includes(windowIndex)) return;
-        const planets = ids.slice(0, 18);
-        if (ids.includes(windowIndex) && !planets.includes(windowIndex))
-          planets[17] = windowIndex;
+        if (!detailLevel || !focusDisk || !ids.includes(view.index)) return;
+        const start =
+          Math.floor(Math.max(0, ids.indexOf(view.index)) / 18) * 18;
+        const planets = ids.slice(start, start + 18);
+
         planets.forEach((id, l) => {
           const orbit = new T.Group(),
             d = 1.28 + (l * 1.52) / Math.max(1, planets.length - 1);
@@ -225,10 +349,11 @@ function World({
       const el = document.createElement("button");
       el.textContent = n.name;
       el.hidden = true;
-      el.onclick = () => current.current.go(n.view);
+      el.onclick = () => activate(n);
       labels.appendChild(el);
       return el;
     });
+    const tagMap = new Map(nodes.map((n, i) => [n, tags[i]]));
     let lastAspect = 0,
       t = 0,
       start = 0,
@@ -269,7 +394,11 @@ function World({
           n.view.level === "galaxy"
             ? 10
             : n.view.level === "home"
-              ? 3.6
+              ? n.object.userData.place === "planet"
+                ? 0.32
+                : n.object.userData.place === "sun"
+                  ? 1.3
+                  : 3.6
               : n.view.level === "system"
                 ? 0.75
                 : 0.35;
@@ -278,7 +407,7 @@ function World({
           score = d / limit;
         }
       }
-      if (best) current.current.go(best.view);
+      if (best) activate(best);
     }
     function key(e: KeyboardEvent) {
       if ((e.target as HTMLElement).matches("input,select,textarea")) return;
@@ -358,7 +487,8 @@ function World({
       const active = nodes.find(
         (n) => n.view.level === v.level && n.view.index === v.index,
       );
-      if (active) active.object.getWorldPosition(to);
+      if (v.level === "home" && homeScene) to.set(0, 0, 0);
+      else if (active) active.object.getWorldPosition(to);
       else to.copy(origin);
       const aspect = (camera as T.PerspectiveCamera).aspect;
       if (previous !== v || lastAspect !== aspect) {
@@ -372,18 +502,22 @@ function World({
         controls.minDistance = 0.05;
         controls.maxDistance = 500;
         visible = nodes.filter((n) =>
-          v.level === "overview"
-            ? ["home", "galaxy"].includes(n.view.level)
-            : v.level === "galaxy"
-              ? n.view.level === "system" &&
-                n.object.parent?.parent === active?.object
-              : v.level === "system"
-                ? n.view.level === "planet" &&
-                  n.object.parent?.parent === active?.object.parent
-                : false,
+          v.level === "home"
+            ? !!n.object.userData.place
+            : v.level === "overview"
+              ? ["home", "galaxy"].includes(n.view.level)
+              : v.level === "galaxy"
+                ? n.view.level === "system" &&
+                  (n.object.parent?.parent === active?.object ||
+                    n.object.parent === active?.object)
+                : v.level === "system"
+                  ? n.view.level === "planet" &&
+                    n.object.parent?.parent === active?.object.parent
+                  : false,
         );
+        const visibleSet = new Set(visible);
         nodes.forEach((n, i) => {
-          tags[i].hidden = !visible.includes(n);
+          tags[i].hidden = !visibleSet.has(n);
           if (n.view.level === "galaxy") {
             for (const child of n.object.children)
               if (child instanceof T.Sprite) {
@@ -414,7 +548,11 @@ function World({
         });
       }
       const distance =
-        (active?.distance || (wide ? 86 : 56)) *
+        (v.level === "home" && homeScene
+          ? aspect < 1
+            ? 17
+            : 23
+          : active?.distance || (wide ? 86 : 56)) *
         Math.max(
           1,
           (v.level === "overview"
@@ -488,10 +626,47 @@ function World({
         );
       }
       extra.draw(v, active, Math.min(0.1, dt), reduced, flight);
+      const occupied = new Set<string>();
+      let count = 0;
       visible.forEach((n) => {
-        const tag = tags[nodes.indexOf(n)];
+        const tag = tagMap.get(n)!;
         n.object.getWorldPosition(projected).project(camera);
         const top = ((1 - projected.y) * canvas.clientHeight) / 2;
+        const horizontal = ((projected.x + 1) * canvas.clientWidth) / 2;
+        const cell = Math.round(horizontal / 120) + ":" + Math.round(top / 38);
+        if (v.level === "home" && n.object.userData.place === "planet") {
+          tag.hidden = true;
+          return;
+        }
+        const limited = v.level === "galaxy" && visible.length > cap.systems;
+        if (
+          limited &&
+          (Math.abs(projected.x) > 1 ||
+            Math.abs(projected.y) > 1 ||
+            projected.z > 1 ||
+            projected.z < -1 ||
+            occupied.has(cell) ||
+            count >=
+              Math.min(
+                visible.length,
+                Math.floor(
+                  cap.systems *
+                    Math.max(
+                      1,
+                      26 /
+                        Math.max(
+                          1,
+                          camera.position.distanceTo(controls.target),
+                        ),
+                    ),
+                ),
+              ))
+        ) {
+          tag.hidden = true;
+          return;
+        }
+        occupied.add(cell);
+        count++;
         tag.hidden =
           bang < 0.5 || projected.z > 1 || projected.z < -1 || top < 5;
         tag.style.transform =
@@ -523,13 +698,26 @@ function World({
             obj instanceof T.Points ||
             obj instanceof T.Sprite
           ) {
+            if (obj instanceof T.InstancedMesh) obj.dispose();
             if (!(obj instanceof T.Sprite)) obj.geometry.dispose();
             obj.material.dispose();
           }
         });
       halo.dispose();
     };
-  }, [tracks, quality, windowIndex]);
+  }, [
+    view.level === "home",
+    homeScene?.earth,
+    homeScene?.sun,
+    homeScene?.orbit.join(","),
+    mission.list,
+    tracks,
+    quality,
+    windowIndex,
+    activeDisk,
+    detailLevel,
+    detailLevel ? view.index : -1,
+  ]);
   useFrame((_, dt) => update.current(dt));
   return null;
 }

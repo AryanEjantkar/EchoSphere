@@ -1,3 +1,5 @@
+import HomePanel, { usePreference } from "./HomePanel";
+import { rankHome, artistKey } from "./home";
 import { useVault } from "./vault";
 import { Telescope } from "lucide-react";
 import "./hub.css";
@@ -107,6 +109,36 @@ export default function Universe({
     [source, month, rows],
   );
   const tracks = useMemo(() => group(filtered), [filtered]);
+  const [fav, setFav] = usePreference<{
+    song?: string;
+    artist?: string;
+    period?: number;
+  }>(demoMode ? "demo.home" : "personal.home");
+  const period = fav?.period ?? 3;
+  const rank = useMemo(
+    () => rankHome(demoMode ? [] : tracks, period),
+    [tracks, period, demoMode],
+  );
+  const earth = tracks.findIndex((t) => t.uid === (fav?.song || rank.earth));
+  const sun = tracks.findIndex(
+    (t) => artistKey(t) === (fav?.artist || rank.sun),
+  );
+  const orbit = tracks.flatMap((t, i) =>
+    sun >= 0 && artistKey(t) === artistKey(tracks[sun]) ? [i] : [],
+  );
+  const homeScene = {
+    earth,
+    sun,
+    orbit,
+    pick: (key: string, id?: number) => {
+      const i = key === "sun" ? sun : key === "earth" ? earth : (id ?? -1);
+      if (i < 0) {
+        find();
+        return;
+      }
+      go({ level: key === "sun" ? "system" : "planet", index: i });
+    },
+  };
   const galaxies = useMemo(() => cluster(tracks), [tracks]);
   const track = tracks[view.index],
     g = galaxies.find((g) => g.ids.includes(view.index));
@@ -151,7 +183,9 @@ export default function Universe({
         galaxies.filter((a) => a.name !== "Untagged").map((a) => norm(a.name)),
       );
   }, [view]);
+  const [future, ahead] = useState<View[]>([]);
   function go(v: View) {
+    ahead([]);
     change({
       free: false,
       panel: "",
@@ -163,6 +197,15 @@ export default function Universe({
     show(false);
     search("");
   }
+  function up() {
+    go(
+      view.level === "planet"
+        ? { level: "system", index: ids[0] ?? view.index }
+        : view.level === "system"
+          ? { level: "galaxy", index: g?.ids[0] ?? view.index }
+          : { ...overview },
+    );
+  }
   function back() {
     if (settings.panel || settings.free) {
       change({ panel: "", free: false });
@@ -173,9 +216,11 @@ export default function Universe({
       show(false);
       return;
     }
+    if (history.length > 1) ahead((f) => [view, ...f]);
     travel((h) => (h.length > 1 ? h.slice(0, -1) : [overview]));
   }
   function reset() {
+    ahead([]);
     configure(initial);
     travel([{ ...overview }]);
     search("");
@@ -192,7 +237,8 @@ export default function Universe({
         return;
       }
       if (e.key === "Escape") {
-        back();
+        if (settings.panel || settings.free || open) back();
+        else up();
         return;
       }
       if (
@@ -210,7 +256,7 @@ export default function Universe({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [open, settings, hub]);
+  }, [open, settings, hub, view]);
   if (hub.startsWith("time:"))
     return (
       <HistoryView
@@ -278,6 +324,7 @@ export default function Universe({
     <div className="voyage">
       <Guard fail={() => setFlat(true)}>
         <Space
+          homeScene={homeScene}
           {...{ tracks, galaxies, quality, view, go, burst, mission }}
           fallback={() => setFlat(true)}
         />
@@ -309,8 +356,30 @@ export default function Universe({
         </p>
       )}
       <nav>
-        <button aria-label="Back" title="Back (Esc)" onClick={back}>
+        <button title="Zoom Out" aria-label="Zoom Out" onClick={up}>
+          −
+        </button>
+        <button aria-label="Back" title="Back" onClick={back}>
           <ArrowLeft />
+        </button>
+        <button
+          disabled={!future.length}
+          aria-label="Forward"
+          onClick={() => {
+            travel((h) => [...h, future[0]]);
+            ahead(future.slice(1));
+          }}
+        >
+          →
+        </button>
+        <button
+          aria-label="Reset Camera"
+          onClick={() => {
+            change({ free: false });
+            travel((h) => [...h.slice(0, -1), { ...view }]);
+          }}
+        >
+          ↺
         </button>
         <button
           aria-label="Home"
@@ -386,22 +455,29 @@ export default function Universe({
           </select>
         )}
       </div>
-      <div className="caption">
-        <small>
-          {
+      {level === "home" ? (
+        <HomePanel
+          {...{ tracks, earth, sun, rank, period, go }}
+          manualEarth={!!fav?.song}
+          manualSun={!!fav?.artist}
+          setPeriod={(n) => setFav({ ...fav, period: n })}
+          clear={() => setFav({ period })}
+        />
+      ) : (
+        <div className="caption">
+          <small>
             {
-              overview: "UNIVERSE OVERVIEW",
-              galaxy: "GENRE GALAXY",
-              home: "HOME PLANET",
-              system: "ARTIST STAR",
-              planet: "SONG PLANET",
-            }[level]
-          }
-        </small>
-        <h2>
-          {level === "home"
-            ? "Earth"
-            : level === "overview"
+              {
+                overview: "UNIVERSE OVERVIEW",
+                galaxy: "GENRE GALAXY",
+                home: "HOME PLANET",
+                system: "ARTIST STAR",
+                planet: "SONG PLANET",
+              }[level]
+            }
+          </small>
+          <h2>
+            {level === "overview"
               ? demoMode
                 ? "Demo universe"
                 : "Your universe"
@@ -410,84 +486,107 @@ export default function Universe({
                 : star
                   ? track?.artist
                   : track?.title}
-        </h2>
-        {(planet || star) && track ? (
-          <>
-            <div className="icons">
+          </h2>
+          {(planet || star) && track ? (
+            <>
+              <div className="icons">
+                {planet ? (
+                  <button
+                    className="pickSun"
+                    onClick={() => setFav({ ...fav, song: track.uid })}
+                  >
+                    {fav?.song === track.uid ? "Home planet" : "Set as home"}
+                  </button>
+                ) : (
+                  <button
+                    className="pickSun"
+                    onClick={() => setFav({ ...fav, artist: artistKey(track) })}
+                  >
+                    {fav?.artist === artistKey(track)
+                      ? "Favourite artist"
+                      : "Set as Sun"}
+                  </button>
+                )}
+                {planet && (
+                  <button
+                    onClick={() => go({ level: "system", index: ids[0] })}
+                  >
+                    {track.artist}
+                  </button>
+                )}
+                {[...new Set(related.flatMap((t) => [...t.sources]))].map(
+                  (s) => (
+                    <span key={s} title={s}>
+                      {s === "Demo" ? (
+                        <Music2 />
+                      ) : s === "Hungama Music" ? (
+                        s
+                      ) : (
+                        <Icon name={s} />
+                      )}
+                    </span>
+                  ),
+                )}
+                {related.reduce((a, t) => a + t.times.size, 0)} recorded plays
+              </div>
               {planet && (
-                <button onClick={() => go({ level: "system", index: ids[0] })}>
-                  {track.artist}
-                </button>
+                <>
+                  <p>{[...track.albums.values()].join(", ")}</p>
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      add(
+                        included
+                          ? playlist.filter((t) => listed(t) !== listed(track))
+                          : [...playlist, track],
+                      )
+                    }
+                  >
+                    {included ? <Check /> : <Plus />}
+                    {included ? "Remove from playlist" : "Add to playlist"}
+                  </button>
+                </>
               )}
-              {[...new Set(related.flatMap((t) => [...t.sources]))].map((s) => (
-                <span key={s} title={s}>
-                  {s === "Demo" ? (
-                    <Music2 />
-                  ) : s === "Hungama Music" ? (
-                    s
-                  ) : (
-                    <Icon name={s} />
-                  )}
-                </span>
-              ))}
-              {related.reduce((a, t) => a + t.times.size, 0)} recorded plays
-            </div>
-            {planet && (
-              <>
-                <p>{[...track.albums.values()].join(", ")}</p>
-                <button
-                  className="primary"
-                  onClick={() =>
-                    add(
-                      included
-                        ? playlist.filter((t) => listed(t) !== listed(track))
-                        : [...playlist, track],
-                    )
-                  }
-                >
-                  {included ? <Check /> : <Plus />}
-                  {included ? "Remove from playlist" : "Add to playlist"}
-                </button>
-              </>
-            )}
-          </>
-        ) : (
-          <p>
-            {level === "galaxy"
-              ? g?.artists.size + " artists · " + g?.ids.length + " songs"
-              : galaxies.length + " galaxies · " + tracks.length + " songs"}
-          </p>
-        )}
-        <div className="routes">
-          {level === "home" && (
-            <button onClick={() => go({ ...overview })}>
-              Explore universe
-            </button>
+            </>
+          ) : (
+            <p>
+              {level === "galaxy"
+                ? g?.artists.size + " artists · " + g?.ids.length + " songs"
+                : galaxies.length + " galaxies · " + tracks.length + " songs"}
+            </p>
           )}
-          {level === "overview" &&
-            galaxies.map((g) => (
-              <button
-                key={g.name}
-                onClick={() => go({ level: "galaxy", index: g.ids[0] })}
-              >
-                {g.name}
-              </button>
-            ))}
-          {level === "galaxy" &&
-            g &&
-            [...g.artists.values()].map(([i]) => (
-              <button key={i} onClick={() => go({ level: "system", index: i })}>
-                {tracks[i].artist}
-              </button>
-            ))}
-          {star &&
-            ids.map((i) => (
-              <button key={i} onClick={() => go({ level: "planet", index: i })}>
-                {tracks[i].title}
-              </button>
-            ))}
+          <div className="routes">
+            {level === "overview" &&
+              galaxies.map((g) => (
+                <button
+                  key={g.name}
+                  onClick={() => go({ level: "galaxy", index: g.ids[0] })}
+                >
+                  {g.name}
+                </button>
+              ))}
+            {level === "galaxy" &&
+              g &&
+              [...g.artists.values()].map(([i]) => (
+                <button
+                  key={i}
+                  onClick={() => go({ level: "system", index: i })}
+                >
+                  {tracks[i].artist}
+                </button>
+              ))}
+            {star &&
+              ids.map((i) => (
+                <button
+                  key={i}
+                  onClick={() => go({ level: "planet", index: i })}
+                >
+                  {tracks[i].title}
+                </button>
+              ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="hint">
         Drag to orbit · Scroll or pinch to zoom · / to search
       </div>

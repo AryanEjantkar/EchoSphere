@@ -53,3 +53,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Phase 6.1
+Maintain independent Earth and Sun destinations. Do not infer artist identity, plays or collaborators from likes, uploader names or title punctuation. Preserve issuer isolation. Test Home, orbital navigation and coverage with node verify-home.mjs and node verify-library.mjs. Screenshots must remain synthetic.

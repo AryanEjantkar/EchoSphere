@@ -12,6 +12,10 @@ import { buildScene, type Collection } from "./libraryScene";
 import { atlas } from "./atlas";
 import { initial } from "./mission";
 import { type View, type Quality } from "./cosmos";
+import HomePanel, { usePreference } from "./HomePanel";
+import Credits from "./Credits";
+import type { Annotation } from "./libraryScene";
+import { ChevronRight, ZoomOut, RotateCcw, Satellite } from "lucide-react";
 import Space from "./Space";
 import Flat from "./FlatUniverse";
 import "./universe.css";
@@ -29,9 +33,11 @@ class Guard extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 const overview: View = { level: "overview", index: 0 };
-export type Target = { collection: string; id?: string };
+export type Target = { collection: string; id?: string; system?: string };
+type Focus = Target & { level: View["level"] };
 export default function LibrarySpace({
   provider,
+  profile,
   collections,
   choose,
   target,
@@ -39,7 +45,10 @@ export default function LibrarySpace({
   status,
   activity = false,
   warning,
+  connected,
+  coverage,
 }: {
+  profile?: string;
   provider: string;
   collections: Collection[];
   choose: (id: string) => void;
@@ -48,53 +57,102 @@ export default function LibrarySpace({
   status: string;
   activity?: boolean;
   warning?: string;
+  connected?: boolean;
+  coverage?: ReactNode;
 }) {
-  const { tracks, entries, galaxies } = useMemo(
-    () => buildScene(provider, collections),
-    [provider, collections],
+  const [notes, annotate] = useState<Record<string, Annotation>>({});
+  const { tracks, entries, galaxies, links } = useMemo(
+    () => buildScene(provider, collections, notes),
+    [provider, collections, notes],
   );
-  const [focus, setFocus] = useState<{
-    collection: string;
-    id?: string;
-    level: View["level"];
-  }>();
+  const [focus, move] = useState<Focus>();
+  const [past, remember] = useState<(Focus | undefined)[]>([]),
+    [future, forward] = useState<(Focus | undefined)[]>([]);
+  const [revision, reset] = useState(0),
+    [portals, toggle] = useState(true),
+    [portal, warp] = useState<number>();
+  function setFocus(next?: Focus) {
+    remember((p) => [...p, focus]);
+    forward([]);
+    move(next);
+    warp(undefined);
+  }
+  function restore(ahead: boolean) {
+    const stack = ahead ? future : past;
+    if (!stack.length) return;
+    const dest = stack[stack.length - 1];
+    if (dest && dest.level !== "home") choose(dest.collection);
+    if (ahead) {
+      forward(stack.slice(0, -1));
+      remember([...past, focus]);
+    } else {
+      remember(stack.slice(0, -1));
+      forward([...future, focus]);
+    }
+    move(dest);
+    show("");
+    fly(false);
+    warp(undefined);
+  }
   const [panel, show] = useState(""),
     [q, search] = useState(""),
     [free, fly] = useState(false),
-    [home, save] = useState<Target>(),
     [limit, extend] = useState(100),
     [quality, preset] = useState<Quality>(innerWidth < 750 ? "Low" : "Medium"),
     [flat, fail] = useState(false);
-  const held = useRef(new Set<string>());
-  const data = useMemo(() => atlas(tracks, []), [tracks]);
-  const g = galaxies.find(
-    (x) =>
-      x.collection === focus?.collection &&
-      (!focus.id || x.ids.some((i) => entries[i]?.id === focus.id)),
+  const [choices, persist] = usePreference<{ song?: Target; artist?: Target }>(
+    profile ? "home." + profile : undefined,
+    true,
   );
+  const home = choices?.song;
+  const save = (song: Target) => persist({ ...choices, song });
+  const held = useRef(new Set<string>());
+  const data = useMemo(
+    () => ({
+      ...atlas([], []),
+      links: portals
+        ? links
+        : new Map<number, { to: number; song: number }[]>(),
+    }),
+    [links, portals],
+  );
+  const g =
+    focus?.level === "home"
+      ? undefined
+      : galaxies.find(
+          (x) =>
+            x.collection === focus?.collection &&
+            (!focus.id || x.ids.some((i) => entries[i]?.id === focus.id)),
+        );
   const index =
-    g?.ids.find((i) => entries[i]?.id === focus?.id) ?? g?.ids[0] ?? 0;
+    g?.ids.find(
+      (i) =>
+        entries[i]?.id === focus?.id && entries[i]?.system === focus?.system,
+    ) ??
+    g?.ids.find((i) => entries[i]?.id === focus?.id) ??
+    g?.ids[0] ??
+    0;
   const item = entries[index],
     system = g?.artists.get(item?.system) || [];
-  const level = focus?.level || "overview";
+  const level =
+    focus?.level === "home"
+      ? "home"
+      : g
+        ? focus?.level || "overview"
+        : "overview";
   const view = useMemo<View>(
     () =>
       level === "home"
         ? { level, index: 0 }
         : !g
-          ? overview
+          ? { ...overview }
           : {
               level,
-              index:
-                level === "galaxy"
-                  ? g.ids[0]
-                  : level === "system"
-                    ? system[0]
-                    : index,
+              index: level === "galaxy" ? g.ids[0] : index,
             },
-    [g, index, level, system[0]],
+    [g, index, level, system[0], revision],
   );
-  function go(v: View) {
+  function go(v: View): void {
     fly(false);
     show("");
     if (v.level === "overview") {
@@ -102,15 +160,6 @@ export default function LibrarySpace({
       return;
     }
     if (v.level === "home") {
-      const i =
-        galaxies
-          .find(
-            (x) =>
-              x.collection === home?.collection &&
-              x.ids.some((i) => entries[i]?.id === home?.id),
-          )
-          ?.ids.find((i) => entries[i]?.id === home?.id) ?? -1;
-      if (i >= 0) return go({ level: "planet", index: i });
       setFocus({ collection: "", level: "home" });
       return;
     }
@@ -120,6 +169,7 @@ export default function LibrarySpace({
     setFocus({
       collection: galaxy.collection,
       id: entries[v.index]?.id,
+      system: entries[v.index]?.system,
       level: v.level,
     });
   }
@@ -130,7 +180,7 @@ export default function LibrarySpace({
       fly(false);
     }
   }, [target]);
-  const back = () =>
+  const up = () =>
     go({
       level:
         level === "planet"
@@ -145,7 +195,7 @@ export default function LibrarySpace({
       if (e.key === "Escape") {
         if (panel) show("");
         else if (free) fly(false);
-        else back();
+        else up();
       }
     };
     window.addEventListener("keydown", key);
@@ -156,13 +206,57 @@ export default function LibrarySpace({
     free,
     data,
     hold: held.current,
+    scopedLinks: true,
+    portal,
     jump: go,
-    open: () => show("Library"),
-    change: () => {},
+    open: () => show("Station"),
+    change: (patch: Partial<typeof initial>) => {
+      if (patch.portal) warp(patch.portal);
+    },
   };
   const empty = !galaxies.length;
   const pending = !!g && index < 0;
-  const drawer = panel || (empty ? "Library" : "");
+  const drawer = panel || (empty && level !== "home" ? "Library" : "");
+  function locate(t?: Target, artist = false) {
+    if (!t) return -1;
+    const available = galaxies.filter((x) => x.collection === t.collection);
+    return (
+      available
+        .flatMap((x) => x.ids)
+        .find(
+          (i) =>
+            entries[i] &&
+            entries[i].id === t.id &&
+            (!artist || entries[i].system === t.system),
+        ) ??
+      entries.findIndex((e) => (artist ? e.system === t.system : e.id === t.id))
+    );
+  }
+  const earth = locate(home),
+    sun = locate(choices?.artist, true);
+  const orbit = [
+    ...new Map(
+      entries.flatMap((e, i) =>
+        sun >= 0 && e.system === entries[sun].system
+          ? [[tracks[i].uid, i] as const]
+          : [],
+      ),
+    ).values(),
+  ];
+  const homeScene = {
+    earth,
+    sun,
+    orbit,
+    pick: (key: string, id?: number) => {
+      const i = key === "sun" ? sun : key === "earth" ? earth : (id ?? -1);
+      if (i < 0) {
+        show("Search");
+        return;
+      }
+      go({ level: key === "sun" ? "system" : "planet", index: i });
+    },
+  };
+
   const caption =
     empty || pending
       ? status
@@ -175,6 +269,62 @@ export default function LibrarySpace({
             : level === "system"
               ? item?.artist
               : item?.title;
+
+  const outgoing = (links.get(system[0]) || []).filter(
+    (x) => level !== "planet" || entries[x.song].id === item?.id,
+  );
+  const travel = (to: number) => {
+    go({ level: "system", index: to });
+    warp(Date.now());
+  };
+  const stats = useMemo(() => {
+    const distinct = new Map(entries.map((e) => [e.system, e]));
+    const credited = [...distinct.values()].filter(
+      (e) => e.annotation?.artists.length,
+    );
+    const unknown = [...distinct.values()].filter(
+      (e) => !e.topic && !e.annotation?.artists.length,
+    );
+    const verified = new Set(
+      entries
+        .filter(
+          (e) => e.annotation?.mbid && (e.annotation?.artists.length || 0) > 1,
+        )
+        .map((e) => e.annotation!.mbid),
+    );
+    return {
+      systems: distinct.size,
+      credited: credited.length,
+      unknown: unknown.length,
+      verified: verified.size,
+      unique: new Set(tracks.map((t) => t.uid)).size,
+    };
+  }, [entries, tracks]);
+  const [displayed, measure] = useState(0);
+  useEffect(() => {
+    if (panel !== "Station") return;
+    const read = () =>
+      measure(
+        document.querySelectorAll(".librarySpace .labels button:not([hidden])")
+          .length,
+      );
+    read();
+    const t = setInterval(read, 1000);
+    return () => clearInterval(t);
+  }, [panel]);
+  const graphControls = (
+    <>
+      <button aria-pressed={portals} onClick={() => toggle(!portals)}>
+        Wormholes {portals ? "on" : "off"}
+      </button>
+      {portals &&
+        outgoing.map(({ song, to }) => (
+          <button key={song + "-" + to} onClick={() => travel(to)}>
+            Travel to {entries[to].artist} · {entries[song].title}
+          </button>
+        ))}
+    </>
+  );
   const matches =
     (level === "system"
       ? system
@@ -182,10 +332,15 @@ export default function LibrarySpace({
         ? g?.ids
         : entries.map((_, i) => i)) || [];
   return (
-    <div className="voyage librarySpace">
-      {!empty && !flat && (
+    <div
+      className="voyage librarySpace"
+      data-level={level}
+      data-systems={g?.artists.size ?? 0}
+    >
+      {(!empty || level === "home") && !flat && (
         <Guard fail={() => fail(true)}>
           <Space
+            homeScene={homeScene}
             {...{ tracks, galaxies, view, go, quality, mission }}
             burst={0}
             fallback={() => fail(true)}
@@ -207,12 +362,48 @@ export default function LibrarySpace({
         <a href="/" aria-label="Return to EchoSphere">
           ← EchoSphere
         </a>
+
+        <button
+          title="Zoom Out (Esc)"
+          aria-label="Zoom Out"
+          disabled={level === "overview"}
+          onClick={up}
+        >
+          <ZoomOut />
+          <span>Zoom Out</span>
+        </button>
         <button
           aria-label="Back"
-          disabled={level === "overview"}
-          onClick={back}
+          title="Back"
+          disabled={!past.length}
+          onClick={() => restore(false)}
         >
           <ChevronLeft />
+        </button>
+        <button
+          aria-label="Forward"
+          title="Forward"
+          disabled={!future.length}
+          onClick={() => restore(true)}
+        >
+          <ChevronRight />
+        </button>
+        <button
+          title="Reset Camera"
+          aria-label="Reset Camera"
+          onClick={() => {
+            fly(false);
+            reset((x) => x + 1);
+          }}
+        >
+          <RotateCcw />
+        </button>
+        <button
+          title="Command Centre"
+          aria-label="Command Centre"
+          onClick={() => show("Station")}
+        >
+          <Satellite />
         </button>
         <button
           aria-label="Home"
@@ -230,7 +421,10 @@ export default function LibrarySpace({
         >
           <Rocket />
         </button>
-        <button onClick={() => show(drawer ? "" : "Library")}>
+        <button
+          aria-label="Library"
+          onClick={() => show(drawer ? "" : "Library")}
+        >
           <Library /> Library
         </button>
       </div>
@@ -248,81 +442,144 @@ export default function LibrarySpace({
         )}
         {level === "planet" && <span>› Planet</span>}
       </div>
-      <div className="libInfo">
-        <small>
-          {provider} · {activity ? "Watch activity" : "Library Universe"}{" "}
-          {flat ? "· Canvas" : ""}
-        </small>
-        <h2>{free ? "Free flight" : caption}</h2>
-        {warning && !drawer && <p role="status">{warning}</p>}
-        {free ? (
-          <>
-            <p>WASD · Drag to steer · Shift boost · Space brake</p>
-            <div className="libRow">
-              {["a", "w", "s", "d"].map((k) => (
-                <button
-                  key={k}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    held.current.add(k);
-                  }}
-                  onLostPointerCapture={() => held.current.delete(k)}
-                >
-                  {k.toUpperCase()}
-                </button>
-              ))}
-              <button onClick={() => fly(false)}>Guided</button>
-            </div>
-          </>
-        ) : (
-          <>
-            {item && (level === "planet" || level === "system") && (
-              <p>{item.credit}</p>
-            )}
-            <div className="libRow">
-              {level === "planet" && item && (
-                <>
-                  <a href={item.href} target="_blank" rel="noreferrer">
-                    Open on {provider} ↗
-                  </a>
+      {level === "home" && !free ? (
+        <HomePanel
+          {...{ tracks, earth, sun, go }}
+          manualEarth={!!home}
+          manualSun={!!choices?.artist}
+          clear={() => persist(undefined)}
+        />
+      ) : (
+        <div className="libInfo">
+          <small>
+            {provider} · {activity ? "Watch activity" : "Library Universe"}{" "}
+            {flat ? "· Canvas" : ""}
+          </small>
+          <h2>{free ? "Free flight" : caption}</h2>
+          {warning && !drawer && <p role="status">{warning}</p>}
+          {free ? (
+            <>
+              <p>WASD · Drag to steer · Shift boost · Space brake</p>
+              <div className="libRow">
+                {["a", "w", "s", "d"].map((k) => (
+                  <button
+                    key={k}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      held.current.add(k);
+                    }}
+                    onLostPointerCapture={() => held.current.delete(k)}
+                  >
+                    {k.toUpperCase()}
+                  </button>
+                ))}
+                <button onClick={() => fly(false)}>Guided</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {item && (level === "planet" || level === "system") && (
+                <p>{item.credit}</p>
+              )}
+              <div className="libRow">
+                {item && (level === "system" || level === "planet") && (
+                  <button onClick={() => show("Credits")}>
+                    Details · {outgoing.length} links
+                  </button>
+                )}
+                {level === "system" && system.length > 18 && (
                   <button
                     onClick={() =>
-                      save({ collection: g!.collection, id: item.id })
+                      go({
+                        level: "system",
+                        index:
+                          system[
+                            (Math.floor(system.indexOf(index) / 18) + 1) * 18
+                          ] ?? system[0],
+                      })
                     }
                   >
-                    {home?.id === item.id && home?.collection === g?.collection
-                      ? "Home planet"
-                      : "Set as home"}
+                    Next orbits · {Math.floor(system.indexOf(index) / 18) + 1}/
+                    {Math.ceil(system.length / 18)}
                   </button>
-                </>
-              )}
-              {level === "galaxy" && item && (
-                <button onClick={() => go({ level: "system", index })}>
-                  Enter system
-                </button>
-              )}
-              {level === "system" && item && (
-                <button onClick={() => go({ level: "planet", index })}>
-                  Visit planet
-                </button>
-              )}
-              {!empty && (
-                <button onClick={() => show(pending ? "Library" : "Search")}>
-                  {pending
-                    ? "Library details"
-                    : level === "overview"
-                      ? "Explore galaxies"
-                      : "Browse"}
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+                )}
+                {level === "planet" && item && (
+                  <>
+                    <a href={item.href} target="_blank" rel="noreferrer">
+                      Open on {provider} ↗
+                    </a>
+                    <button
+                      onClick={() =>
+                        save({
+                          collection: g!.collection,
+                          id: item.id,
+                          system: item.system,
+                        })
+                      }
+                    >
+                      {home?.id === item.id &&
+                      home?.collection === g?.collection
+                        ? "Home planet"
+                        : "Set as home"}
+                    </button>
+                  </>
+                )}
+                {level === "galaxy" && item && (
+                  <button onClick={() => go({ level: "system", index })}>
+                    Enter system
+                  </button>
+                )}
+                {level === "system" &&
+                  item &&
+                  (item.topic ||
+                    item.annotation?.artists.length ||
+                    provider === "Spotify") && (
+                    <button
+                      onClick={() =>
+                        persist({
+                          ...choices,
+                          artist: {
+                            collection: g!.collection,
+                            id: item.id,
+                            system: item.system,
+                          },
+                        })
+                      }
+                    >
+                      {choices?.artist?.system === item.system
+                        ? "Favourite artist"
+                        : "Set as Sun"}
+                    </button>
+                  )}
+                {level === "system" && item && (
+                  <button onClick={() => go({ level: "planet", index })}>
+                    Visit planet
+                  </button>
+                )}
+                {!empty && (
+                  <button onClick={() => show(pending ? "Library" : "Search")}>
+                    {pending
+                      ? "Library details"
+                      : level === "overview"
+                        ? "Explore galaxies"
+                        : "Browse"}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {drawer && (
         <aside className="libDrawer">
           <div className="libRow">
-            <button onClick={() => show("Library")}>Library</button>
+            <button onClick={() => show("Library")}>Library</button>{" "}
+            <button
+              aria-label="Station terminal"
+              onClick={() => show("Station")}
+            >
+              <Satellite />
+            </button>
             <button onClick={() => show("Search")}>Search</button>
             <select
               aria-label="Graphics"
@@ -339,7 +596,175 @@ export default function LibrarySpace({
               </button>
             )}
           </div>
-          {drawer === "Search" ? (
+          {drawer === "Station" ? (
+            <section className="command">
+              <a href="/">Exit to EchoSphere</a>
+              <small>
+                {provider} · {connected ? "Connected" : "No active connection"}
+              </small>
+              <h2>Command Centre</h2>
+              <div className="holo" aria-label="Galaxy map">
+                {galaxies.map((x, i) => {
+                  const a = i * 2.39996,
+                    r = 43 * Math.sqrt((i + 1) / galaxies.length);
+                  return (
+                    <button
+                      key={x.ids[0]}
+                      title={x.name}
+                      aria-label={"Navigate to " + x.name}
+                      onClick={() => go({ level: "galaxy", index: x.ids[0] })}
+                      style={{
+                        left: 50 + r * Math.cos(a) + "%",
+                        top: 50 + r * Math.sin(a) + "%",
+                        color: x.color,
+                      }}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <button onClick={() => go(overview)}>Return to Universe</button>
+              <button onClick={() => go({ level: "home", index: 0 })}>
+                Home planet
+              </button>
+              <button
+                onClick={() => {
+                  fly(!free);
+                  show("");
+                }}
+              >
+                {free ? "Guided exploration" : "Launch spacecraft"}
+              </button>
+              <button
+                onClick={() => {
+                  search("");
+                  show("Search");
+                }}
+              >
+                Find artists & songs
+              </button>
+              <h3>Galaxy terminal</h3>
+              {galaxies.map((x, i) => (
+                <button
+                  className="terminalRow"
+                  key={x.ids[0]}
+                  onClick={() => go({ level: "galaxy", index: x.ids[0] })}
+                >
+                  {i + 1} · {x.name} · {x.artists.size} systems
+                </button>
+              ))}
+              <h3>Scene coverage</h3>
+              <p>
+                Active labels {displayed} ·{" "}
+                {flat
+                  ? "Canvas fallback"
+                  : level === "galaxy"
+                    ? "Galaxy systems " + g?.artists.size
+                    : "Select a galaxy to inspect its systems"}{" "}
+                · Quality {quality}
+              </p>
+              <p>
+                MusicBrainz artist IDs{" "}
+                {
+                  new Set(
+                    entries.flatMap(
+                      (e) =>
+                        e.annotation?.artists.flatMap((a) =>
+                          a.id ? [a.id] : [],
+                        ) || [],
+                    ),
+                  ).size
+                }{" "}
+                · Recording IDs{" "}
+                {
+                  new Set(
+                    entries.flatMap((e) =>
+                      e.annotation?.mbid ? [e.annotation.mbid] : [],
+                    ),
+                  ).size
+                }
+              </p>
+              <p>
+                Unique library IDs {stats.unique} · Searchable systems{" "}
+                {stats.systems} · Credited {stats.credited} · Unverified
+                uploaders {stats.unknown} · Topic labels{" "}
+                {stats.systems - stats.unknown - stats.credited}
+              </p>
+              <p>
+                MusicBrainz collaborations {stats.verified} · Selected galaxy{" "}
+                {g?.artists.size || 0} systems ·{" "}
+                {level === "system"
+                  ? Math.min(
+                      18,
+                      system.length -
+                        Math.floor(system.indexOf(index) / 18) * 18,
+                    )
+                  : level === "planet"
+                    ? 1
+                    : 0}{" "}
+                detailed planet targets
+              </p>
+              <h3>Collaboration explorer</h3>
+              {graphControls}
+              {provider === "Spotify" ? (
+                <p>
+                  External metadata and collaboration enrichment are disabled to
+                  keep Spotify content isolated.
+                </p>
+              ) : (
+                <p>
+                  Use planet details to attach confirmed recording credits.
+                  Uploader names alone cannot verify artists.
+                </p>
+              )}
+              {[...links].flatMap(([from, rows]) =>
+                rows
+                  .filter((l) => l.to > from)
+                  .map((l) => (
+                    <button
+                      key={from + "-" + l.song + "-" + l.to}
+                      onClick={() => go({ level: "system", index: from })}
+                    >
+                      {entries[from].artist} ↔ {entries[l.to].artist} ·{" "}
+                      {entries[l.song].title}
+                    </button>
+                  )),
+              )}
+              {coverage}
+            </section>
+          ) : drawer === "Credits" && item ? (
+            <section>
+              <h3>{item.title}</h3>
+              <p>
+                {item.artist} ·{" "}
+                {item.annotation?.album || item.album || "Album unavailable"} ·{" "}
+                {item.annotation?.date || "Release unavailable"} ·{" "}
+                {item.genre || "Unclassified"}
+              </p>
+              {graphControls}
+              {provider === "YouTube" ? (
+                <Credits
+                  key={item.id}
+                  entry={item}
+                  apply={(note) => {
+                    const next = { ...notes };
+                    if (note) next[item.id] = note;
+                    else delete next[item.id];
+                    annotate(next);
+                    show("");
+                    setFocus({
+                      collection: g!.collection,
+                      id: item.id,
+                      level: "planet",
+                    });
+                  }}
+                />
+              ) : (
+                <p>External credits unavailable for Spotify library content.</p>
+              )}
+            </section>
+          ) : drawer === "Search" ? (
             <>
               <input
                 autoFocus
@@ -376,7 +801,7 @@ export default function LibrarySpace({
                     </button>
                   </div>
                 ))}
-              {limit < entries.length && (
+              {(limit < matches.length || (q && limit < entries.length)) && (
                 <button onClick={() => extend(limit + 100)}>
                   Show more results
                 </button>

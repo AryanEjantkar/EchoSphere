@@ -172,3 +172,138 @@
   background: linear-gradient(0deg, #030514ee, #040719c7 68%, transparent);
   mask-image: linear-gradient(90deg, black calc(100% - 64px), transparent);
 }
+
+.librarySpace .libDrawer {
+  backdrop-filter: blur(22px);
+  animation: libIn 0.24s ease-out;
+  scrollbar-width: thin;
+  scrollbar-color: #7282ac44 transparent;
+}
+@keyframes libIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.librarySpace .libTop button:disabled {
+  opacity: 0.4;
+}
+.librarySpace .libDrawer > .libRow:first-child {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  background: #10142af7;
+  padding: 7px 0;
+  gap: 3px;
+}
+.librarySpace .libDrawer > .libRow:first-child > * {
+  padding: 7px 10px;
+  min-height: 38px;
+}
+.librarySpace .libDrawer > .libRow:first-child select {
+  max-width: 98px;
+}
+.librarySpace .command h2 {
+  margin-top: 8px;
+  letter-spacing: -0.03em;
+  font-size: 28px;
+}
+.librarySpace .command h3,
+.librarySpace .coverage h3 {
+  color: #aadfff;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.librarySpace .coverage {
+  padding: 13px 0;
+  border-top: 1px solid #99dbff33;
+  font-size: 13px;
+  color: #d4dcff;
+  line-height: 1.6;
+}
+.librarySpace .holo {
+  position: relative;
+  height: 190px;
+  border: 1px solid #62dfff40;
+  border-radius: 22px;
+  overflow: hidden;
+  margin: 16px 0;
+  background:
+    repeating-radial-gradient(
+      ellipse closest-side,
+      #79caff2e 0 1px,
+      transparent 2px 23%
+    ),
+    linear-gradient(90deg, transparent 49.8%, #79caff44 50%, transparent 50.3%),
+    radial-gradient(ellipse, #254967aa, #060c21);
+}
+.librarySpace .libDrawer .holo button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  font-size: 11px;
+  border-color: currentColor;
+  box-shadow: 0 0 16px currentColor;
+}
+.librarySpace .libDrawer .terminalRow {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  border-radius: 14px;
+}
+.librarySpace .libDrawer form input {
+  margin-top: 5px;
+}
+.librarySpace .libInfo .libRow {
+  gap: 4px;
+}
+@media (max-width: 900px) {
+  .librarySpace .libTop {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .librarySpace .libTop button span {
+    display: none;
+  }
+  .librarySpace .libTop a {
+    display: none;
+  }
+  .librarySpace .libTop button {
+    font-size: 0;
+    gap: 0;
+    min-width: 34px;
+    flex: 1;
+    padding: 7px;
+  }
+  .librarySpace .libTrail {
+    top: 60px;
+  }
+  .librarySpace .libDrawer > .libRow:first-child > * {
+    padding: 6px 8px;
+  }
+  .librarySpace .libDrawer > .libRow:first-child {
+    top: -14px;
+  }
+}
+@media (max-width: 365px) {
+  .librarySpace .libTop {
+    gap: 2px;
+    left: 1vw;
+    right: 1vw;
+  }
+  .librarySpace .libTop button {
+    min-width: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .librarySpace .libDrawer {
+    animation: none;
+  }
+}
+
+.librarySpace .libDrawer .libRow {
+  flex-wrap: wrap;
+}

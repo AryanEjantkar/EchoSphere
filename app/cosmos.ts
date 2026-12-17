@@ -57,6 +57,12 @@ export const limits = {
   },
 };
 export type SceneProps = {
+  homeScene?: {
+    earth: number;
+    sun: number;
+    orbit: number[];
+    pick: (key: string, index?: number) => void;
+  };
   mission: import("./mission").Mission;
   tracks: Track[];
   galaxies: Galaxy[];

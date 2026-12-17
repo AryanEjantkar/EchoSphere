@@ -69,7 +69,51 @@ test("Library scenes retain source identity across galaxies without inventing pl
     assert.notEqual(scene.tracks[0].uid, scene.tracks[1].uid);
     assert(scene.tracks.every((t) => !t.times.size));
     assert.equal(scene.galaxies[3].artists.size, 0);
+    const credits = {
+      artists: [
+        { name: "Artist A" },
+        { name: "Artist B" },
+        { name: "Artist C" },
+      ],
+    };
+    const shared = buildScene("YouTube", [{ id: "", entries: [song] }], {
+      id: credits,
+    });
+    assert.equal(shared.galaxies[0].artists.size, 3);
+    assert.equal(new Set(shared.tracks.map((t) => t.uid)).size, 1);
+    assert.deepEqual(
+      shared.links.get(0).map((l) => l.to),
+      [1, 2],
+    );
+    assert.equal(shared.links.get(2).length, 2);
+    assert.equal(scene.links.size, 0);
   } finally {
     hook.deregister();
   }
+});
+import { rankHome } from "./app/home.ts";
+test("independent period rankings use observed listens only", () => {
+  const now = Date.UTC(2026, 11, 17);
+  const track = (uid, artist, days) => ({
+    uid,
+    artist,
+    times: new Set(days.map((d) => now / 1000 - d * 86400)),
+  });
+  const rows = [
+    track("earth", "A", [1, 2, 3]),
+    track("x", "B", [4, 5]),
+    track("y", "B", [6, 7]),
+    track("z", "C", [40, 50, 60, 70, 80, 90]),
+    track("old", "D", [210, 215, 220, 225, 230, 235, 240]),
+    track("saved", "E", []),
+  ];
+  const month = rankHome(rows, 0, now);
+  assert.equal(month.earth, "earth");
+  assert.equal(month.sun, "b");
+  assert.equal(rankHome(rows, 1, now).sun, "c");
+  assert.equal(rankHome(rows, 2, now).earth, "old");
+  assert.equal(rankHome(rows, 2, now).partial, true);
+  assert.equal(rankHome(rows, 3, now).count, 20);
+  assert.equal(rankHome([rows[5]], 3, now).sun, undefined);
+  assert.equal(rankHome([rows[1], rows[2]], 3, now).earth, undefined);
 });

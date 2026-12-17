@@ -102,7 +102,7 @@ try {
   await click("Flight controls");
   await p.locator(".bay select").selectOption("home:0");
   await bay("Autopilot");
-  await p.locator(".caption h2").filter({ hasText: "Earth" }).waitFor();
+  await p.locator(".homeDeck").filter({ hasText: "Earth" }).waitFor();
   console.log("Flight passed");
   await click("Universe Overview");
   await p.selectOption("[aria-label=Graphics]", "Low");
@@ -147,13 +147,11 @@ try {
   });
   await p.getByPlaceholder("Search music platforms").fill("JSON");
   await p.locator(".platform").click();
-  await p
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "test.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(rows)),
-    });
+  await p.locator("input[type=file]").setInputFiles({
+    name: "test.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(rows)),
+  });
   await click("Import music");
   await click("Create universe");
   await p.locator(".cosmic canvas").waitFor();

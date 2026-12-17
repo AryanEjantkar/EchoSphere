@@ -10,3 +10,6 @@
 
 ## Spotify follow-up
 The dedicated local Spotify PKCE viewer is implemented. Live authorization, authorized data retrieval and account reconnection remain pending developer configuration and owner consent. Keep analytics and cross-service integration disabled for Spotify API content. Do not start another provider until the Spotify review is complete.
+
+## Phase 6.1
+Library coverage, orbital pages, credit links, independent Home destinations and the library Command Centre implemented. Verify live access after authorization. Physical mobile tests and extended profiling remain open. No additional providers approved.

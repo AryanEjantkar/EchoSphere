@@ -12,6 +12,9 @@ import type { Target } from "../LibrarySpace";
 const LibrarySpace = dynamic(() => import("../LibrarySpace"), { ssr: false });
 type List = { id: string; title: string; privacy: string };
 type Result = {
+  profile?: string;
+  received?: number;
+  missing?: number;
   videos?: Video[];
   lists?: List[];
   channels?: string[];
@@ -51,6 +54,51 @@ export default function Youtube() {
   const [edits, edit] = useState<Record<string, Category>>({});
   const running = useRef(new Set<string>()),
     epoch = useRef(0);
+  const [syncing, sync] = useState(false);
+  const [progress, report] = useState("");
+  const stop = useRef(false);
+  async function completeLibrary() {
+    if (syncing) return;
+    sync(true);
+    stop.current = false;
+    const generation = epoch.current;
+    const current = () => generation === epoch.current && !stop.current;
+    async function finish(k: string) {
+      let prior = data[k];
+      const seen = new Set<string>();
+      while (current() && (!prior || prior.next)) {
+        const cursor = prior?.next || "";
+        if (seen.has(cursor)) {
+          setErrors((old) => ({
+            ...old,
+            [k]: "Repeated page token. Refresh to retry.",
+          }));
+          break;
+        }
+        seen.add(cursor);
+        const batch = await load(k, cursor);
+        if (!batch) break;
+        prior = {
+          ...batch,
+          lists: unique([...(prior?.lists || []), ...(batch.lists || [])]),
+        };
+      }
+      return prior;
+    }
+    try {
+      report("Loading playlists and likes…");
+      const playlists = (await finish("playlists"))?.lists || [];
+      await finish("likes");
+      for (const [i, p] of playlists.entries()) {
+        if (!current()) break;
+        report("Playlist " + (i + 1) + " of " + playlists.length);
+        await finish("items:" + p.id);
+      }
+    } finally {
+      sync(false);
+      report("");
+    }
+  }
   async function load(key: string, next = "") {
     if (running.current.has(key)) return;
     const generation = epoch.current;
@@ -67,6 +115,10 @@ export default function Youtube() {
         ...old,
         [key]: {
           ...res,
+          received:
+            (next ? old[key]?.received || 0 : 0) +
+            (res.received ?? res.videos?.length ?? 0),
+          missing: (next ? old[key]?.missing || 0 : 0) + (res.missing || 0),
           videos: unique([
             ...(next ? old[key]?.videos || [] : []),
             ...(res.videos || []),
@@ -77,6 +129,7 @@ export default function Youtube() {
           ]),
         },
       }));
+      return res;
     } catch (e) {
       if (generation === epoch.current)
         setErrors((old) => ({ ...old, [key]: (e as Error).message }));
@@ -104,6 +157,17 @@ export default function Youtube() {
           void load("channel");
           void load("playlists");
           void load("likes");
+          if (s.profile)
+            try {
+              const choices = JSON.parse(
+                sessionStorage.getItem("home." + s.profile) || "{}",
+              );
+              for (const c of new Set<string>([
+                choices.song?.collection,
+                choices.artist?.collection,
+              ]))
+                if (c) void load("items:" + c);
+            } catch {}
         }
         if (s.history) void load("archive");
       })
@@ -147,6 +211,7 @@ export default function Youtube() {
             v.channel !== "Various Artists - Topic";
           return {
             id: v.id,
+            topic,
             title: v.title,
             artist: topic
               ? v.channel.replace(/ - Topic$/, "")
@@ -163,7 +228,14 @@ export default function Youtube() {
       {
         id: "",
         name: "Unclassified",
-        entries: entries(history ? "matches" : "likes"),
+        entries: history
+          ? entries("matches")
+          : unique([
+              ...entries("likes"),
+              ...(data.playlists?.lists || []).flatMap((p) =>
+                entries("items:" + p.id),
+              ),
+            ]),
       },
       ...(history
         ? []
@@ -175,6 +247,70 @@ export default function Youtube() {
           }))),
     ];
   }, [data, edits, history]);
+  const sources = [
+    "likes",
+    ...(data.playlists?.lists || []).map((p) => "items:" + p.id),
+  ];
+  const audit = sources.map((k) => data[k]).filter(Boolean);
+  const count = (pick: (r: Result) => number) =>
+    audit.reduce((a, r) => a + pick(r), 0);
+  const unavailable = count((r) => r.missing || 0);
+  const raw = count((r) => r.received || 0);
+  const uniqueRows = unique(audit.flatMap((r) => r.videos || []));
+  const coverage =
+    auth.library && !history ? (
+      <section className="coverage">
+        <h3>Source coverage</h3>
+        <button
+          disabled={!syncing && Object.values(busy).some(Boolean)}
+          onClick={() =>
+            syncing ? (stop.current = true) : void completeLibrary()
+          }
+        >
+          {syncing ? "Stop after batch" : "Load all owned playlists & likes"}
+        </button>
+        <p role="status">
+          {progress ||
+            (!data.playlists ||
+            data.playlists.next ||
+            sources.some((k) => !data[k] || data[k].next || errors[k])
+              ? "Partial coverage"
+              : "All returned pages loaded")}
+        </p>
+        <p>
+          Owned playlists {sources.length - 1} · Loaded{" "}
+          {sources.slice(1).filter((k) => !!data[k]).length} · Playlist items{" "}
+          {raw - (data.likes?.received || 0)} · Likes{" "}
+          {data.likes?.videos?.length || 0}
+        </p>
+        <p>
+          Rows {raw} · Missing metadata {unavailable} · Repeats{" "}
+          {Math.max(0, raw - unavailable - uniqueRows.length)} · Unique videos{" "}
+          {uniqueRows.length} · Music videos {collections[0].entries.length}
+        </p>
+        <p>
+          {categories
+            .filter((c) => c !== "Music")
+            .map(
+              (c) =>
+                c + " " + uniqueRows.filter((v) => category(v) === c).length,
+            )
+            .join(" · ")}
+        </p>
+        <small>
+          Ownership only. Video IDs identify uploads, not necessarily distinct
+          recordings. No listening counts.
+        </small>
+        {sources.map((k, i) => (
+          <div key={k}>
+            {i ? data.playlists?.lists?.[i - 1].title : "Likes"} ·{" "}
+            {data[k]?.videos?.length ?? "pending"} videos{" "}
+            {data[k]?.next ? " · more pages" : ""}
+            {errors[k] && <p>{errors[k]}</p>}
+          </div>
+        ))}
+      </section>
+    ) : null;
   function choose(id: string) {
     setList(id);
     reset();
@@ -217,6 +353,9 @@ export default function Youtube() {
     <LibrarySpace
       key={String(history) + String(!!auth.library)}
       provider="YouTube"
+      profile={auth.profile}
+      connected={!!auth.library}
+      coverage={coverage}
       activity={history}
       collections={collections}
       choose={choose}
@@ -259,7 +398,7 @@ export default function Youtube() {
       {auth.library && (
         <p>Read access granted · {data.channel?.channels?.join(", ")}</p>
       )}
-      {controls("channel")}
+      {controls("channel")} {coverage}
       {history && (
         <>
           <p>

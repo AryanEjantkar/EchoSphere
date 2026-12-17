@@ -1,0 +1,49 @@
+.voyage .homeDeck {
+  position: fixed;
+  bottom: 3vh;
+  left: 3vw;
+  max-width: min(94vw, 660px);
+  padding: 15px 18px;
+  background: #06091cd9;
+  border: 1px solid #9edaff33;
+  border-radius: 20px;
+  backdrop-filter: blur(16px);
+  z-index: 4;
+}
+.voyage .homeDeck p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.voyage .homeDeck div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.voyage .homeDeck button,
+.voyage .homeDeck select,
+.voyage .pickSun {
+  background: #545a9738;
+  border: 1px solid #b8dfff42;
+  border-radius: 20px;
+  padding: 8px 12px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.voyage .homeDeck select {
+  height: 34px;
+  margin-left: 10px;
+}
+.voyage .homeDeck button:disabled {
+  opacity: 0.8;
+}
+@media (max-width: 750px) {
+  .voyage .homeDeck {
+    max-height: 28dvh;
+    overflow: auto;
+    bottom: 8px;
+    padding: 10px;
+  }
+  .voyage .homeDeck button {
+    font-size: 12px;
+  }
+}
