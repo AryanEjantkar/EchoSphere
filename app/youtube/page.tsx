@@ -155,19 +155,7 @@ export default function Youtube() {
         );
         if (s.library) {
           void load("channel");
-          void load("playlists");
-          void load("likes");
-          if (s.profile)
-            try {
-              const choices = JSON.parse(
-                sessionStorage.getItem("home." + s.profile) || "{}",
-              );
-              for (const c of new Set<string>([
-                choices.song?.collection,
-                choices.artist?.collection,
-              ]))
-                if (c) void load("items:" + c);
-            } catch {}
+          void completeLibrary();
         }
         if (s.history) void load("archive");
       })
@@ -176,6 +164,7 @@ export default function Youtube() {
           setNotice("Cannot check Google connection. Reload to retry.");
       });
     return () => {
+      stop.current = true;
       alive = false;
     };
   }, []);
@@ -314,7 +303,7 @@ export default function Youtube() {
   function choose(id: string) {
     setList(id);
     reset();
-    if (id && !data["items:" + id]) void load("items:" + id);
+    if (!syncing && id && !data["items:" + id]) void load("items:" + id);
   }
   function reset() {
     setPage(0);
@@ -328,7 +317,10 @@ export default function Youtube() {
         {busy[k] ? (
           <p role="status">Loading {k.split(":")[0]}…</p>
         ) : errors[k] || data[k]?.next ? (
-          <button onClick={() => load(k, data[k]?.next)}>
+          <button
+            disabled={syncing && k !== "archive" && k !== "matches"}
+            onClick={() => load(k, data[k]?.next)}
+          >
             {errors[k] ? "Retry" : "Load more"} {k.split(":")[0]}
           </button>
         ) : null}
@@ -340,7 +332,7 @@ export default function Youtube() {
       ? "Connect activity separately"
       : !auth.library
         ? "Connect your library"
-        : busy[key]
+        : busy[key] || (syncing && !data[key])
           ? "Loading YouTube…"
           : errors[key]
             ? "Request failed · see details"
@@ -362,6 +354,7 @@ export default function Youtube() {
       target={target}
       status={summary}
       warning={
+        progress ||
         notice ||
         errors[key] ||
         (data[key]?.next

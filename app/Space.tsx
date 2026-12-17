@@ -372,6 +372,16 @@ function World({
       mouse = new T.Vector2();
     let x = 0,
       y = 0;
+
+    const pointer = new T.Vector2(-1000, -1000);
+    function point(e: PointerEvent) {
+      pointer.set(e.offsetX, e.offsetY);
+    }
+    function leave() {
+      pointer.set(-1000, -1000);
+    }
+    canvas.addEventListener("pointermove", point);
+    canvas.addEventListener("pointerleave", leave);
     function down(e: PointerEvent) {
       x = e.clientX;
       y = e.clientY;
@@ -626,63 +636,107 @@ function World({
         );
       }
       extra.draw(v, active, Math.min(0.1, dt), reduced, flight);
-      const occupied = new Set<string>();
-      let count = 0;
-      visible.forEach((n) => {
-        const tag = tagMap.get(n)!;
-        n.object.getWorldPosition(projected).project(camera);
-        const top = ((1 - projected.y) * canvas.clientHeight) / 2;
-        const horizontal = ((projected.x + 1) * canvas.clientWidth) / 2;
-        const cell = Math.round(horizontal / 120) + ":" + Math.round(top / 38);
-        if (v.level === "home" && n.object.userData.place === "planet") {
-          tag.hidden = true;
-          return;
-        }
-        const limited = v.level === "galaxy" && visible.length > cap.systems;
-        if (
-          limited &&
-          (Math.abs(projected.x) > 1 ||
-            Math.abs(projected.y) > 1 ||
-            projected.z > 1 ||
-            projected.z < -1 ||
-            occupied.has(cell) ||
-            count >=
-              Math.min(
-                visible.length,
-                Math.floor(
-                  cap.systems *
-                    Math.max(
-                      1,
-                      26 /
-                        Math.max(
-                          1,
-                          camera.position.distanceTo(controls.target),
-                        ),
-                    ),
-                ),
-              ))
-        ) {
-          tag.hidden = true;
-          return;
-        }
-        occupied.add(cell);
-        count++;
-        tag.hidden =
-          bang < 0.5 || projected.z > 1 || projected.z < -1 || top < 5;
+
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
+      const candidates = new Map<
+        number,
+        { tag: HTMLButtonElement; x: number; y: number; score: number }
+      >();
+      const cellWidth = Math.min(132, width * 0.31),
+        cellHeight = 34;
+      const columns = Math.ceil(width / cellWidth);
+      const galaxy = v.level === "galaxy";
+      if (
+        galaxy &&
+        labels.getAttribute("data-rendered") !== String(visible.length)
+      )
+        labels.setAttribute("data-rendered", String(visible.length));
+      function place(tag: HTMLButtonElement, x: number, y: number) {
+        tag.hidden = false;
         tag.style.transform =
           "translate(-50%,0) translate(" +
-          Math.round(((projected.x + 1) * canvas.clientWidth) / 2) +
+          Math.round(x) +
           "px," +
-          Math.round(top + (v.level === "overview" ? 32 : 18)) +
+          Math.round(y) +
           "px)";
-      });
+      }
+      for (const n of visible) {
+        const tag = tagMap.get(n)!;
+        projected.setFromMatrixPosition(n.object.matrixWorld).project(camera);
+        const x = ((projected.x + 1) * width) / 2,
+          y = ((1 - projected.y) * height) / 2;
+        if (
+          bang < 0.5 ||
+          Math.abs(projected.z) > 1 ||
+          y < 5 ||
+          y > height ||
+          x < 0 ||
+          x > width ||
+          (v.level === "home" && n.object.userData.place === "planet")
+        ) {
+          tag.hidden = true;
+          continue;
+        }
+        if (!galaxy) {
+          place(tag, x, y + (v.level === "overview" ? 32 : 18));
+          continue;
+        }
+        // One label per screen cell. Hovering promotes the nearest star regardless of API order.
+        const col = Math.floor(x / cellWidth),
+          row = Math.floor(y / cellHeight);
+        const key = row * columns + col;
+        const distance = (x - pointer.x) ** 2 + (y - pointer.y) ** 2;
+        const score =
+          distance < 900
+            ? distance - 900
+            : (x / cellWidth - col - 0.5) ** 2 +
+              (y / cellHeight - row - 0.5) ** 2;
+        const old = candidates.get(key);
+        if (old && old.score <= score) {
+          tag.hidden = true;
+          continue;
+        }
+        if (old) old.tag.hidden = true;
+        candidates.set(key, { tag, x, y, score });
+      }
+      const occupied = new Map<number, { x: number; y: number }[]>();
+      for (const { tag, x, y, score } of [...candidates.values()].sort(
+        (a, b) => a.score - b.score,
+      )) {
+        const col = Math.floor(x / cellWidth),
+          row = Math.floor(y / cellHeight);
+        let overlaps = false;
+        for (let dx = -1; dx <= 1; dx++)
+          for (let dy = -1; dy <= 1; dy++) {
+            if (
+              occupied
+                .get((row + dy) * columns + col + dx)
+                ?.some(
+                  (o) =>
+                    Math.abs(x - o.x) < cellWidth * 0.87 &&
+                    Math.abs(y - o.y) < 27,
+                )
+            )
+              overlaps = true;
+          }
+        if (overlaps) {
+          tag.hidden = true;
+          continue;
+        }
+        occupied.set(row * columns + col, [{ x, y }]);
+        place(tag, x, y + 14);
+      }
     };
     return () => {
+      labels.removeAttribute("data-rendered");
       scene.remove(lod);
       lod.geometry.dispose();
       lod.material.dispose();
       extra.dispose();
       lastTarget.current.copy(controls.target);
+      canvas.removeEventListener("pointermove", point);
+      canvas.removeEventListener("pointerleave", leave);
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("pointerdown", down);

@@ -307,3 +307,19 @@
 .librarySpace .libDrawer .libRow {
   flex-wrap: wrap;
 }
+
+.librarySpace .systemIndex button {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 12px;
+  margin: 3px 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
+.librarySpace .systemIndex input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.librarySpace .systemIndex h3 {
+  margin-bottom: 5px;
+}

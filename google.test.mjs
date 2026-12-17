@@ -117,3 +117,38 @@ test("independent period rankings use observed listens only", () => {
   assert.equal(rankHome([rows[5]], 3, now).sun, undefined);
   assert.equal(rankHome([rows[1], rows[2]], 3, now).earth, undefined);
 });
+for (const count of [10, 50, 100, 500, 1000])
+  test(
+    count +
+      " independent one-song systems survive repeated playlist rows and same-name channels",
+    async () => {
+      const hook = registerHooks({
+        resolve(name, ctx, next) {
+          return next(name === "./music" ? "./music.ts" : name, ctx);
+        },
+      });
+      try {
+        const { buildScene } = await import("./app/libraryScene.ts");
+        const entries = Array.from({ length: count }, (_, i) => ({
+          id: "video" + i,
+          system: "channel" + i,
+          artist: "Shared label",
+          title: "Same title",
+        }));
+        const { galaxies, tracks } = buildScene("YouTube", [
+          {
+            id: "p",
+            name: "Pop",
+            playlist: true,
+            entries: entries.concat(entries),
+          },
+        ]);
+        assert.equal(tracks.length, count);
+        assert.equal(galaxies[0].artists.size, count);
+        for (const [i, e] of entries.entries())
+          assert.deepEqual(galaxies[0].artists.get(e.system), [i]);
+      } finally {
+        hook.deregister();
+      }
+    },
+  );

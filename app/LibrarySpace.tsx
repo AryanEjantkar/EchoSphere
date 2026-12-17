@@ -325,6 +325,13 @@ export default function LibrarySpace({
         ))}
     </>
   );
+  const systemIndex = useMemo(
+    () =>
+      [...(g?.artists.values() || [])]
+        .map((ids) => ({ i: ids[0], size: ids.length }))
+        .sort((a, b) => entries[a.i].artist.localeCompare(entries[b.i].artist)),
+    [g, entries],
+  );
   const matches =
     (level === "system"
       ? system
@@ -525,9 +532,20 @@ export default function LibrarySpace({
                   </>
                 )}
                 {level === "galaxy" && item && (
-                  <button onClick={() => go({ level: "system", index })}>
-                    Enter system
-                  </button>
+                  <>
+                    {" "}
+                    <button onClick={() => go({ level: "system", index })}>
+                      Enter system
+                    </button>
+                    <button
+                      onClick={() => {
+                        search("");
+                        show("Systems");
+                      }}
+                    >
+                      All systems · {systemIndex.length}
+                    </button>
+                  </>
                 )}
                 {level === "system" &&
                   item &&
@@ -763,6 +781,36 @@ export default function LibrarySpace({
               ) : (
                 <p>External credits unavailable for Spotify library content.</p>
               )}
+            </section>
+          ) : drawer === "Systems" ? (
+            <section className="systemIndex">
+              <h3>
+                {g?.name} · {systemIndex.length} systems
+              </h3>
+              <p>
+                Labels adapt to available space. Select any system to fly there.
+              </p>
+              <input
+                aria-label="Find a system"
+                placeholder="Filter artists and uploaders"
+                value={q}
+                onChange={(e) => search(e.target.value)}
+              />
+              {systemIndex
+                .filter(({ i }) =>
+                  entries[i].artist
+                    .toLowerCase()
+                    .includes(q.toLowerCase().trim()),
+                )
+                .map(({ i, size }) => (
+                  <button
+                    key={i}
+                    onClick={() => go({ level: "system", index: i })}
+                  >
+                    <span>{entries[i].artist}</span>
+                    <small>{size}</small>
+                  </button>
+                ))}
             </section>
           ) : drawer === "Search" ? (
             <>
