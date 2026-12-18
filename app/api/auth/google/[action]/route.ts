@@ -2,7 +2,10 @@ import { NextRequest } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { Notice, readArchive } from "../archive";
 import type { Watch, Video } from "../../../../youtube/model";
-const origin = "http://127.0.0.1:3100",
+const preview =
+  process.env.NODE_ENV === "development" && process.env.PORT === "3101";
+const cookieName = preview ? "echoGooglePreview" : "echoGoogle";
+const origin = preview ? "http://127.0.0.1:3101" : "http://127.0.0.1:3100",
   redirect_uri = origin + "/api/auth/google/callback";
 const scopes = {
   library: "https://www.googleapis.com/auth/youtube.readonly",
@@ -43,7 +46,8 @@ const headers = {
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers });
 const cookie = (id: string) =>
-  "echoGoogle=" +
+  cookieName +
+  "=" +
   id +
   "; HttpOnly; SameSite=Lax; Path=/api/auth/google/; Max-Age=" +
   (id ? 86400 : 0);
@@ -187,12 +191,17 @@ type Item = {
   status?: { privacyStatus: string };
 };
 function video({ id, snippet: s }: Item): Video {
+  const images = ["default", "medium", "high", "standard", "maxres"].flatMap(
+    (size) => {
+      const url = s.thumbnails?.[size]?.url;
+      return url?.startsWith("https://i.ytimg.com/") ? [{ size, url }] : [];
+    },
+  );
   return {
     id,
     title: s.title,
-    artwork: [s.thumbnails?.medium, s.thumbnails?.default].find((x) =>
-      x?.url?.startsWith("https://i.ytimg.com/"),
-    )?.url,
+    images,
+    artwork: images.find((x) => x.size === "medium")?.url ?? images.at(-1)?.url,
     channel: s.channelTitle,
     channelId: s.channelId,
     categoryId: s.categoryId,
@@ -326,11 +335,11 @@ async function handle(req: NextRequest) {
     q = req.nextUrl.searchParams;
   const post = req.method === "POST";
   if (
-    req.headers.get("host") !== "127.0.0.1:3100" ||
+    req.headers.get("host") !== new URL(origin).host ||
     (post && req.headers.get("origin") !== origin)
   )
     return json({ error: "Open " + origin }, 403);
-  const id = req.cookies.get("echoGoogle")?.value || "";
+  const id = req.cookies.get(cookieName)?.value || "";
   let s = sessions.get(id);
   if (s && s.until < Date.now()) {
     sessions.delete(id);
@@ -383,7 +392,7 @@ async function handle(req: NextRequest) {
     if (
       !client_id ||
       !process.env.GOOGLE_CLIENT_SECRET ||
-      process.env.GOOGLE_REDIRECT_URI !== redirect_uri
+      (!preview && process.env.GOOGLE_REDIRECT_URI !== redirect_uri)
     )
       return go("/youtube?config=1");
     const sid = s ? id : nonce();

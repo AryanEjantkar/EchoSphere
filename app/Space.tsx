@@ -90,7 +90,7 @@ function World({
         textures.push(texture);
         mat.uniforms.cover.value = texture;
         mat.uniforms.ratio.value = tile.width / tile.height;
-        mat.uniforms.strength.value = mission.surface === "Artwork" ? 1 : 0.83;
+
         labels.setAttribute("data-textures", String(textures.length));
       } catch {
         /* Leave procedural material active for unreadable files. */
@@ -107,7 +107,13 @@ function World({
       distance: number,
     ) {
       const seg =
-        kind === 0 ? cap.segments * 2 : kind === 1 ? 24 : cap.segments;
+        kind === 0
+          ? cap.segments * 2
+          : kind === 1
+            ? 24
+            : mission.atmosphere
+              ? 64
+              : cap.segments;
       const mat = globe(earth, cloud, kind, color);
       const object = new T.Mesh(
         geometries.get(seg) ?? new T.SphereGeometry(1, seg, seg / 2),
@@ -348,6 +354,15 @@ function World({
             tracks[id].title,
             size * 4.25,
           );
+          if (view.level === "planet" && mission.atmosphere) {
+            const mode = mission.atmosphere;
+            planet.material.uniforms.atmosphere.value = mode;
+            const haloSprite = planet.children[0] as T.Sprite;
+            haloSprite.material.color.set(
+              ["", "#ffc672", "#64ccff", "#ad79ff"][mode],
+            );
+            haloSprite.scale.setScalar(4.8);
+          }
           const cover = mission.covers?.get(tracks[id].uid);
           if (cover && mission.surface !== "Realistic")
             void paint(planet.material, cover);
@@ -533,7 +548,11 @@ function World({
         spins.forEach((o, i) => (o.rotation.z += dt * (0.12 + 0.04 * (i % 4))));
         dust.forEach((o) => (o.parent!.rotation.z += dt * 0.024));
       }
-      maps.forEach((m) => (m.uniforms.t.value = t));
+      maps.forEach((m) => {
+        m.uniforms.t.value = t;
+        if (m.uniforms.cover.value)
+          m.uniforms.strength.value = current.current.mission.blend ?? 0.85;
+      });
       dust.forEach((o) => {
         o.material.uniforms.scale.value = canvas.height * root.scale.x;
         o.material.uniforms.fade.value =
@@ -616,7 +635,9 @@ function World({
             ? canvas.clientHeight > canvas.clientWidth
               ? 0.9
               : 1.27
-            : 1) / aspect,
+            : mission.atmosphere
+              ? 0.78
+              : 1) / aspect,
         );
       const piloting = extra.flight(Math.min(0.07, dt));
       if (piloting) {
@@ -686,6 +707,120 @@ function World({
 
       const width = canvas.clientWidth,
         height = canvas.clientHeight;
+      function light(object: T.Object3D, img: HTMLImageElement) {
+        const mode = current.current.mission.automatic
+          ? Number(img.dataset.theme) || 1
+          : (current.current.mission.atmosphere ?? 1);
+        const mat = (object as T.Mesh<T.SphereGeometry, T.ShaderMaterial>)
+          .material;
+        mat.uniforms.atmosphere.value = mode;
+        mat.uniforms.wideImage.value =
+          img.naturalWidth > 1.6 * img.naturalHeight ? 1 : 0;
+        const sprite = object.children[0] as T.Sprite;
+        if (sprite.userData.light !== mode) {
+          sprite.material.color.set(
+            ["", "#ffc672", "#64ccff", "#ad79ff"][mode],
+          );
+          sprite.userData.light = mode;
+        }
+        return mode;
+      }
+      if (v.level === "system" && mission.scopedLinks) {
+        const buttons =
+          parent.parentElement?.querySelectorAll<HTMLButtonElement>(
+            ".orbitArt",
+          );
+        buttons?.forEach((button) => {
+          const img = button.querySelector("img");
+          const n = visible.find(
+            (n) =>
+              n.view.level === "planet" &&
+              n.view.index === Number(button.dataset.orbit),
+          );
+          if (!n || !img?.naturalWidth || moving || piloting) {
+            button.hidden = true;
+            return;
+          }
+          const pt = projected.setFromMatrixPosition(n.object.matrixWorld);
+          const distance = pt.distanceTo(camera.position);
+          pt.project(camera);
+          const x = ((1 + pt.x) * width) / 2,
+            y = ((1 - pt.y) * height) / 2;
+          const ratio = img.naturalHeight / img.naturalWidth;
+          const w = Math.floor(
+            Math.min(
+              256,
+              (n.object.scale.x *
+                height *
+                camera.projectionMatrix.elements[5] *
+                0.87) /
+                (distance * Math.hypot(1, ratio)),
+            ),
+          );
+          light(n.object, img);
+          button.hidden =
+            w < 6 ||
+            Math.abs(pt.z) > 1 ||
+            x < w / 2 ||
+            x > width - w / 2 ||
+            y < (w * ratio) / 2 ||
+            y > height - (w * ratio) / 2;
+          button.style.width = w + "px";
+          button.style.transform =
+            "translate(" + x + "px," + y + "px) translate(-50%,-50%)";
+        });
+      }
+      // Keep provider pixels outside the lit, rotating material. Project only
+      // the selected body's centre and size into the viewer's HUD.
+      const anchor =
+        parent.parentElement?.querySelector<HTMLElement>(".planetArtwork");
+      if (anchor && active && v.level === "planet") {
+        projected
+          .setFromMatrixPosition(active.object.matrixWorld)
+          .project(camera);
+        const x = ((1 + projected.x) * width) / 2;
+        const y = ((1 - projected.y) * height) / 2;
+        const diameter =
+          (active.object.scale.x *
+            height *
+            camera.projectionMatrix.elements[5]) /
+          Math.max(0.001, camera.position.distanceTo(to));
+        const img = anchor.querySelector("img");
+        const mode = img ? light(active.object, img) : 1;
+        const aspectRatio =
+          img?.naturalWidth && img.naturalHeight
+            ? img.naturalWidth / img.naturalHeight
+            : 4 / 3;
+        const shift = [0, 0, -0.085, 0.114][mode];
+        // Inscribe the entire image, including all four corners, at any zoom.
+        const inset = 0.46 - Math.abs(shift);
+        const safeWidth = (2 * inset) / Math.hypot(1, 1 / aspectRatio);
+
+        const w = Math.floor(
+          Math.min(
+            img?.naturalWidth || 320,
+            diameter * Math.min(safeWidth, [0, 0.79, 0.66, 0.58][mode]),
+            width * 0.72,
+            height * .55 * aspectRatio,
+          ),
+        );
+        anchor.hidden =
+          moving ||
+          piloting ||
+          Math.abs(projected.z) > 1 ||
+          w < 60 ||
+          x < w / 2 ||
+          x > width - w / 2 ||
+          y + diameter * shift < w / (2 * aspectRatio) ||
+          y + diameter * shift > height - w / (2 * aspectRatio);
+        anchor.style.width = w + "px";
+        anchor.style.transform =
+          "translate(" +
+          Math.round(x) +
+          "px," +
+          Math.round(y + diameter * shift) +
+          "px) translate(-50%,-50%)";
+      }
       let starLabelY = -1000;
       const candidates = new Map<
         number,
@@ -740,7 +875,9 @@ function World({
           place(
             tag,
             x,
-            v.level === "system" ? starLabelY : Math.max(108, y - radius - 52),
+            v.level === "system"
+              ? starLabelY
+              : Math.max(105, y - radius - (mission.atmosphere ? 78 : 52)),
           );
           continue;
         }
@@ -850,6 +987,7 @@ function World({
     mission.list,
     mission.surface,
     mission.covers,
+    mission.atmosphere,
     tracks,
     quality,
     windowIndex,

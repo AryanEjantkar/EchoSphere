@@ -18,6 +18,7 @@ export function candidate(title: string) {
   );
 }
 export type Entry = {
+  images?: { size: string; url: string }[];
   artwork?: string;
   aliases?: string[];
   annotation?: Annotation;

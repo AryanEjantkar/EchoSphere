@@ -380,3 +380,120 @@
     conic-gradient(from 30deg, transparent 78%, #42efff33, transparent);
   pointer-events: none;
 }
+.librarySpace .planetArtwork {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  text-align: center;
+  text-decoration: none;
+  color: white;
+  font-size: 12px;
+}
+
+.librarySpace .planetArtwork img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.librarySpace[data-light] .labels .songTag.focusTag {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: clamp(18px, 2vw, 28px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.librarySpace[data-light] .labels .focusTag small {
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 5px;
+  letter-spacing: 0.04em;
+  color: #e1def9;
+}
+.librarySpace .composition {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0;
+}
+.librarySpace .libInfo .composition button {
+  min-height: 32px;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.librarySpace .libInfo .composition button[aria-pressed="true"] {
+  background: #dceaff22;
+  border-color: #cbe6ff99;
+}
+.librarySpace[data-light] .libInfo h2 {
+  display: none;
+}
+.librarySpace[data-light] .libInfo p {
+  margin: 5px 0;
+}
+.librarySpace[data-light] .libInfo::before {
+  inset: -12px -10px -4vh -3vw;
+}
+@media (max-width: 750px) {
+  .librarySpace[data-light] .libInfo {
+    bottom: 10px;
+  }
+  .librarySpace[data-light] .libInfo p {
+    font-size: 12px;
+  }
+  .librarySpace[data-light] .libInfo .libRow {
+    gap: 4px;
+  }
+  .librarySpace[data-light] .libInfo .libRow :is(a, button) {
+    min-height: 32px;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+}
+
+.librarySpace[data-light] .libInfo {
+  bottom: max(54px, 6vh);
+}
+@media (max-height: 760px) {
+  .librarySpace[data-light] .libInfo {
+    bottom: 8px;
+  }
+  .librarySpace[data-light] .libInfo .libRow {
+    padding-left: 43px;
+  }
+}
+
+.librarySpace .orbitArt:not([hidden]) {
+  display: block;
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  border: none;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+}
+.librarySpace .orbitArt img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.librarySpace .planetArtwork img {
+  padding: 0;
+  margin: 0;
+}
+
+/* Projection is updated every frame. CSS easing would detach the image from its planet. */
+.librarySpace .orbitArt, .librarySpace .labels button {transition:none}
+.librarySpace .orbitArt[hidden] {display:none}

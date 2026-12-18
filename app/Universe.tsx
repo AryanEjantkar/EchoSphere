@@ -148,7 +148,9 @@ export default function Universe({
   const [surface, setSurface] = useState<"Hybrid" | "Artwork" | "Realistic">(
     "Hybrid",
   );
+  const [intensity, setIntensity] = useState({ Hybrid: 85, Artwork: 100 });
   const mission = {
+    blend: surface === "Realistic" ? 0 : intensity[surface] / 100,
     covers,
     surface,
     ...settings,
@@ -553,6 +555,25 @@ export default function Universe({
                         </option>
                       ))}
                     </select>
+                    {surface !== "Realistic" && (
+                      <label style={{ display: "block" }}>
+                        Artwork blend · {intensity[surface]}%
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          aria-label="Artwork blend"
+                          value={intensity[surface]}
+                          onChange={(e) =>
+                            setIntensity({
+                              ...intensity,
+                              [surface]: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                    )}
                     <label>
                       Session cover · only artwork you may modify (up to 4 MB)
                       <input

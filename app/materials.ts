@@ -83,6 +83,8 @@ export function globe(
       cover: { value: null },
       ratio: { value: 1 },
       strength: { value: 0 },
+      atmosphere: { value: 0 },
+      wideImage: { value: 0 },
       clouds: { value: clouds },
       t: { value: 0 },
       tint: { value: new T.Color(color) },
@@ -91,7 +93,7 @@ export function globe(
     vertexShader: `varying vec3 n;varying vec3 eye;varying vec2 st;
  void main(){st=uv;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);eye=-p.xyz;gl_Position=projectionMatrix*p;}`,
     fragmentShader: `varying vec3 n;varying vec3 eye;varying vec2 st;
- uniform sampler2D cover;uniform float ratio,strength; uniform sampler2D surface;uniform sampler2D clouds;uniform float t;uniform vec3 tint;
+ uniform sampler2D cover;uniform float ratio,strength,atmosphere,wideImage; uniform sampler2D surface;uniform sampler2D clouds;uniform float t;uniform vec3 tint;
  void main(){
  vec3 N=normalize(n),V=normalize(eye),L=normalize(vec3(-.85,.58,.37));
  float light=dot(N,L),rim=pow(1.-max(0.,dot(N,V)),3.);
@@ -108,14 +110,44 @@ export function globe(
  #else
  float stripe=sin(st.y*74.+vapor*2.+sin(st.x*12.56)*.7);
  col=mix(sqrt(tint),vec3(.97,.91,.81),.31+.22*stripe+.19*vapor)*(.13+.98*max(light,0.))+sqrt(tint)*rim*.55;
+
+ // Independent planetary light only. No provider texture is sampled here.
+ if(atmosphere>0.){
+ bool dawn=atmosphere<1.5, ice=atmosphere>1.5&&atmosphere<2.5;
+ vec3 sun=normalize(dawn?vec3(-.62,.86,-.12):ice?vec3(.85,-.52,.08):vec3(.2,1.,-.56));
+ vec3 gold=dawn?vec3(1.,.74,.34):ice?vec3(.18,.84,1.):vec3(1.,.43,.22);
+ vec3 base=dawn?vec3(.247,.223,.156):ice?vec3(.016,.095,.15):vec3(.048,.024,.105);
+ float h=max(0.,dot(N,V));
+ float day=dot(N,sun);
+ float field=smoothstep(.40,.99,1.-h*h);
+ float layers=texture2D(clouds,st*vec2(1.,2.)+vapor*.06).r;
+ float mist=.23+.58*layers+.19*vapor;
+ float band=sin(95.*st.y+layers*4.+vapor*2.)*.032;
+ vec3 haze=ice?vec3(.2,.43,.92):dawn?vec3(.77,.47,.16):vec3(.52,.18,.76);
+ col=base*(.88+.13*mist)+field*mix(-base*.9,haze*(mist+band),smoothstep(-.3,.95,day));
+ col+=gold*pow(max(0.,day),4.)*(.14+mist*.72);
+ col+=mix(haze,gold,smoothstep(.0,.65,day))*pow(1.-h,2.4)*(.37+max(0.,day)*1.52);
+ col+=vec3(1.,.95,.83)*pow(max(0.,day),14.)*.62;
+ // Warm equatorial dust for wide covers, deep shadow for taller videos.
+ float lat=dot(N,normalize(cross(V,normalize(cross(vec3(0.,1.,0.),V)))));
+ float equator=1.-smoothstep(.22,.62,abs(lat-(ice?.17:dawn?0.:-.228)));
+ vec3 core=mix(vec3(.006,.009,.018),vec3(.243,.219,.153),wideImage);
+ float transition=smoothstep(.55,.98,1.-h*h);
+ col=mix(core,col,max(transition,(1.-equator)*wideImage));
+ col+=haze*.13*layers*field+gold*.18*rim;
+ }
  if(strength>0.){
- // Project on the visible hemisphere, preserving image aspect at the centre.
- vec2 p=N.xy*vec2(max(1.,1./ratio),max(1.,ratio));
- p.x+=.035*sin(t*.24);
- vec2 uv=p*.54+.5;
- float edge=1.-smoothstep(.86,.93,max(abs(p.x),abs(p.y)));
- vec3 art=texture2D(cover,clamp(uv,0.,1.)).rgb;
- col=mix(col,art*(.79+.27*max(light,0.))+.18*rim,edge*strength*(1.-rim));
+ // A camera-upright disc in the tangent frame of the viewing ray.
+ // Its radius reaches one at the limb even on off-axis orbiting bodies.
+ vec3 right=normalize(cross(vec3(0.,1.,0.),V));
+ vec2 p=vec2(dot(N,right),dot(N,cross(V,right)));
+ float radius=length(p);
+ vec2 fit=vec2(min(1.,1./ratio),min(1.,ratio));
+ vec2 uv=.5+.5*p*fit*(.92+.08*radius*radius);
+ vec4 art=texture2D(cover,uv);
+ float mask=(1.-smoothstep(.78,1.,radius))*art.a;
+ float shade=.76+.24*smoothstep(-.4,.85,light);
+ col=mix(col,art.rgb*shade,mask*strength);
  }
  #endif
  gl_FragColor=vec4(col,1.);}`,

@@ -1,5 +1,20 @@
 # EchoSphere
-Your Music. Your Universe.
+**Your Music. Your Universe.**
+
+EchoSphere turns your music library into an interactive 3D universe built with Next.js and Three.js. Explore artist stars, orbiting song planets and playlist constellations. Start with **Explore demo** without signing in, or import your own music history.
+
+## Quick start
+
+With Node.js 24 installed, run the following from the project folder.
+
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1 --port 3101
+```
+
+Open [the local preview](http://127.0.0.1:3101). Account connections are optional. Keep credentials in `.env.local` and register callback URLs that match your local port. Library membership alone never counts as a play.
+
+## Production build
 
 Use Node 24, npm ci, npm run build, then npm start -- --hostname 127.0.0.1 --port 3100. Open [EchoSphere](http://127.0.0.1:3100). Keep the application local.
 

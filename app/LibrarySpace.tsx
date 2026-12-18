@@ -14,6 +14,7 @@ import { initial } from "./mission";
 import { type View, type Quality } from "./cosmos";
 import HomePanel, { usePreference } from "./HomePanel";
 import Credits from "./Credits";
+import Original from "./youtube/Original";
 import type { Annotation } from "./libraryScene";
 import { ChevronRight, ZoomOut, RotateCcw, Satellite } from "lucide-react";
 import Space from "./Space";
@@ -209,7 +210,16 @@ export default function LibrarySpace({
   );
   const [filter, query] = useState("");
   const [destination, inspect] = useState<number>();
+  const [composition, setComposition] = useState(0);
+  const atmospheric =
+    provider === "YouTube" &&
+    !!item?.artwork &&
+    level === "planet" &&
+    surface !== "Realistic" &&
+    !flat;
   const mission = {
+    atmosphere: atmospheric ? composition || 1 : undefined,
+    automatic: composition === 0,
     surface,
     inspect: (to: number) => {
       inspect(to);
@@ -232,6 +242,14 @@ export default function LibrarySpace({
   const empty = !galaxies.length;
   const pending = !!g && index < 0;
   const drawer = panel || (empty && level !== "home" ? "Library" : "");
+  const anchored =
+    provider === "YouTube" &&
+    item?.artwork &&
+    level === "planet" &&
+    surface !== "Realistic" &&
+    !flat &&
+    !free &&
+    !drawer;
   function locate(t?: Target, artist = false) {
     if (!t) return -1;
     const available = galaxies.filter((x) => x.collection === t.collection);
@@ -434,6 +452,7 @@ export default function LibrarySpace({
   return (
     <div
       className="voyage librarySpace"
+      data-light={atmospheric ? composition || 1 : undefined}
       data-level={level}
       data-systems={g?.artists.size ?? 0}
     >
@@ -447,6 +466,44 @@ export default function LibrarySpace({
           />
         </Guard>
       )}
+      {anchored && (
+        <a
+          aria-label={"Open on YouTube · " + item.original}
+          className="planetArtwork"
+          key={item.id}
+          href={item.href}
+          target="_blank"
+          rel="noreferrer"
+          hidden
+        >
+          <Original entry={item} focus />
+        </a>
+      )}
+      {provider === "YouTube" &&
+        level === "system" &&
+        surface !== "Realistic" &&
+        !drawer &&
+        !free &&
+        !flat &&
+        system
+          .slice(
+            Math.floor(system.indexOf(index) / 18) * 18,
+            Math.floor(system.indexOf(index) / 18) * 18 + 18,
+          )
+          .map((i) =>
+            entries[i].artwork ? (
+              <button
+                key={i}
+                hidden
+                data-orbit={i}
+                aria-label={"Focus " + entries[i].title}
+                className="orbitArt"
+                onClick={() => go({ level: "planet", index: i })}
+              >
+                <Original entry={entries[i]} focus={false} />
+              </button>
+            ) : null,
+          )}
       {flat && tracks.length > 0 && (
         <div className="flatLib">
           <Flat
@@ -583,7 +640,26 @@ export default function LibrarySpace({
                   <p>{item.credit}</p>
                   {level === "planet" && (
                     <>
-                      {art(index)}
+                      {!anchored && art(index)}
+                      {atmospheric && (
+                        <div
+                          className="composition"
+                          role="group"
+                          aria-label="Planet lighting"
+                        >
+                          {["Auto", "Amber", "Aurora", "Eclipse"].map(
+                            (label, i) => (
+                              <button
+                                key={label}
+                                aria-pressed={i === composition}
+                                onClick={() => setComposition(i)}
+                              >
+                                {label}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
                       <button className="returnSystem" onClick={up}>
                         Return to {item.artist} ›
                       </button>
@@ -741,8 +817,9 @@ export default function LibrarySpace({
                 ))}
               </select>
               <p>
-                {provider} artwork stays unmodified in details. Procedural
-                surfaces active.
+                {provider === "YouTube"
+                  ? "Hybrid and Artwork show the full YouTube thumbnail on the selected planet. Realistic keeps it in details."
+                  : "Spotify artwork stays unmodified in details."}
               </p>
               {sun >= 0 && (
                 <button onClick={() => go({ level: "system", index: sun })}>

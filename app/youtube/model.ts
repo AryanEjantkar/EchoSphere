@@ -10,6 +10,7 @@ export const categories = [
 ] as const;
 export type Category = (typeof categories)[number];
 export type Video = {
+  images?: { size: string; url: string }[];
   artwork?: string;
   id: string;
   title: string;

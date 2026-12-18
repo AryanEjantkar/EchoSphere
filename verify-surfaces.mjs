@@ -13,7 +13,7 @@ try {
   p.on("console", (m) => {
     if (m.text().includes("Shader Error")) errors.push("shader");
   });
-  await p.goto("http://127.0.0.1:3100");
+  await p.goto(process.env.LANDING_URL || "http://127.0.0.1:3100");
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
   await click("Explore demo");
@@ -30,18 +30,32 @@ try {
     const c = document.createElement("canvas");
     c.width = c.height = 512;
     const g = c.getContext("2d");
-    g.fillStyle = "#220953";
-    g.fillRect(0, 0, 512, 512);
-    g.fillStyle = "#ff9140";
-    g.beginPath();
-    g.arc(256, 240, 151, 0, 7);
-    g.fill();
-    g.fillStyle = "#220953";
-    for (let i = 0; i < 10; i++) g.fillRect(0, 245 + i * 16, 512, i + 1);
-    g.fillStyle = "white";
-    g.font = "bold 42px sans-serif";
+    for (let x = 0; x < 512; x++) {
+      g.fillStyle =
+        "hsl(200 86% " +
+        (23 + 9 * Math.sin(x * 0.12) + 6 * Math.cos(x * 0.045)) +
+        "%)";
+      g.fillRect(x, 0, 1, 512);
+    }
     g.textAlign = "center";
-    g.fillText("SYNTHETIC", 256, 220);
+    g.fillStyle = "#ffffff";
+    g.font = "bold 18px sans-serif";
+    g.fillText("SYNTHETIC PREVIEW", 256, 117);
+    g.fillStyle = "#ff4939";
+    g.font = "900 48px sans-serif";
+    g.fillText("DUET", 256, 164);
+    for (const x of [200, 312]) {
+      g.fillStyle = "#fc533e";
+      g.beginPath();
+      g.arc(x, 245, 47, 0, 7);
+      g.fill();
+      g.fillStyle = "#4bcaff";
+      g.beginPath();
+      g.ellipse(x, 416, 64, 117, 0, 0, 7);
+      g.fill();
+      g.fillStyle = "#ff463d";
+      g.fillRect(x - 8, 300, 16, 85);
+    }
     return c.toDataURL().split(",")[1];
   });
   await upload(Buffer.from(png, "base64"));
@@ -52,7 +66,20 @@ try {
     await p.waitForTimeout(700);
     await loaded();
   }
-  await p.screenshot({ path: ".preview/texture62.png" });
+  const slider = p.getByRole("slider", { name: "Artwork blend" });
+  assert.equal(await slider.inputValue(), "85");
+  await p.screenshot({ path: ".preview/blend-after.png" });
+  const center = () =>
+    p.screenshot({ clip: { x: 620, y: 350, width: 120, height: 120 } });
+  await slider.press("Home");
+  assert.equal(await slider.inputValue(), "0");
+  await p.waitForTimeout(300);
+  const zero = await center();
+  await slider.press("End");
+  assert.equal(await slider.inputValue(), "100");
+  await p.waitForTimeout(300);
+  assert.notDeepEqual(await center(), zero);
+  await loaded();
   await p
     .getByLabel("Planet surface", { exact: true })
     .selectOption("Realistic");

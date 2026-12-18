@@ -202,6 +202,7 @@ export default function Youtube() {
             id: v.id,
             topic,
             artwork: v.artwork,
+            images: v.images,
             title: v.title,
             artist: topic
               ? v.channel.replace(/ - Topic$/, "")
